@@ -1,4 +1,6 @@
-# Qwen4 on a single 16 GB GPU
+# Local LLM Lab
+
+Agent-driven benchmarking, tuning and deployment of local LLMs on consumer hardware. The reference setup runs Qwen4 on a single 16 GB GPU.
 
 A self-hosted [Basalt](https://github.com/jesdga95/basalt/tree/v0.10.0) setup for coding and everyday chat. One Qwen4-35B-A3B model serves OpenCode and Open WebUI through an authenticated, OpenAI-compatible API. The server can run without a desktop session.
 
