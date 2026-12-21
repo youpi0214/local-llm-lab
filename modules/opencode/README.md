@@ -16,6 +16,8 @@ flowchart TD
   Astra --> Main
 ```
 
+For supported Linux clients use the [deployment manager](../../docs/deployments.md) for preview, backups and rollback. The manual instructions below describe the same file layout.
+
 ## Before enabling
 
 1. Configure and verify a trusted local model with tool calling using [the client guide](../../docs/clients.md). Check the actual endpoint behind the selected provider. A provider name cannot prove where inference runs.
@@ -45,7 +47,7 @@ Each user turn allows three consultation attempts across two tiers. One lock ser
 
 The tool accepts objective, criteria, constraints, evidence, attempts and question plus a routing reason. It sends only the six evidence fields in a bounded prompt to stateless generation. The default limit is 6500 UTF-8 bytes. Responses are checked for JSON status and advice and limited to 6000 bytes after receipt. Specialists have no tools or session history. No automatic patch application occurs.
 
-Use a repository-root `.opencode-local-only` marker to block this tool for a project. Text filters cannot identify every secret or restriction. Keep private data out of the handoff. Local mode governs this plugin only. Other agents, MCP servers, shell commands, web tools and manual model changes have separate boundaries. Normal OpenCode session storage includes tool data.
+Use a repository-root `.opencode-local-only` marker to block this tool for a project. Long paths may trigger the credential filter. Prefer short, relevant relative paths. Text filters cannot identify every secret or restriction. Keep private data out of the handoff. Local mode governs this plugin only. Other agents, MCP servers, shell commands, web tools and manual model changes have separate boundaries. Normal OpenCode session storage includes tool data.
 
 The local event file at `~/.local/state/oc-hybrid/events.jsonl` records routing metadata and measured primary token counts when available. Statistics count finished turns, attempted consultations, returned advice and later observed passing checks. Tests outside the agent can be invisible. Stateless generation returns no exact frontier usage or served-model echo. Cached Omarchy account meters, if present, include other applications. No telemetry is uploaded.
 

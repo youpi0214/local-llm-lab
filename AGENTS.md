@@ -14,6 +14,8 @@ For a new user, follow [guided setup](docs/onboarding.md) first. Ask about workl
 
 Respect existing configurations, repository restrictions and credentials. Keep private state outside Git. Distinguish an approved installation from a request for advice. Do not launch benchmarks as part of onboarding. Hand back checks that actually ran and explain how to undo the changes.
 
+For a running Basalt or OpenCode installation, follow [the deployment manager](docs/deployments.md). Start with read-only checks. Report configuration drift before applying any update. The local routing module starts with consultations off for new users. Do not enable external advice without an explicit choice. Use [the contribution checklist](CONTRIBUTING.md) for changes to the toolkit.
+
 ## First steps on every campaign return
 
 1. Read the [README](README.md) and [recovery guide](docs/recovery.md). Inspect `~/.local/state/ai-campaign/` for a saved plan, state, report and job database. If the campaign exists, run `python3 orchestrator/campaign.py status` from the matching checkout.

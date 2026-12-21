@@ -8,6 +8,15 @@ Use your own coding agent to discover your hardware, select a deployment and val
 
 For a read-only first look run `python3 -B -m lab discover` and `python3 -B -m lab plan`. No GPU or model download is required for these commands.
 
+## Pick a module
+
+| Goal | Guide |
+|---|---|
+| Choose a client, single computer or dedicated server | [Discovery and model catalog](docs/onboarding.md) |
+| Reuse a running installation and detect drift | [Deployment manager and support matrix](docs/deployments.md) |
+| Keep coding local with optional specialist advice | [OpenCode routing](modules/opencode/README.md) |
+| Add and verify a different hardware or model profile | [Contributing](CONTRIBUTING.md) |
+
 ## Reference deployment
 
 See [tower and laptop architecture](docs/architecture.md) for networking, startup and verification. The following figures describe the original experiment.

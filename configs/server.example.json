@@ -1,0 +1,4 @@
+{
+  "units": ["basalt-local.service"],
+  "key_file": "~/.local/share/basalt-local/api.key"
+}
