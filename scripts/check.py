@@ -48,6 +48,11 @@ def check_profile():
     )
 
 
+def show_temperature():
+    settings = json.load(call("/props"))["default_generation_settings"]
+    print("Server default temperature", settings["params"]["temperature"])
+
+
 def unload():
     result = json.load(call("/v1/unload", {"model": "qwen4"}))
     print("Unload status", result.get("status"))
@@ -157,6 +162,7 @@ def main():
     options = parser.parse_args()
 
     check_profile()
+    show_temperature()
     if options.unload:
         unload()
         return

@@ -14,6 +14,13 @@ Use the owner's goal to choose the path below. The benchmark prompt is a histori
 2. Check the worker lock, systemd status, active GPU workloads and available resources. Let a healthy worker continue. Check whether a pause or stop was deliberate before resuming. Preserve old attempts and investigate any mismatch between the summary and SQLite.
 3. Inspect installation progress, available storage, versions and current services before changing the host. Preserve existing deployments and credentials. Keep local evidence outside the repository.
 
+## Temperature choice for both paths
+
+Before deployment, check for an existing preference. If the owner has not chosen, offer the [temperature options](README.md#choose-your-temperature) and ask whether they want a recommendation. If so, ask about typical tasks and how much variation they want on retries. Check the model author’s guidance for the selected reasoning mode, explain the trade-off and let the owner choose. Preserve an existing setting unless asked to change it.
+
+- **Reproduction** — Explain that the original profile uses `0`. Apply a custom choice through the local sampling file. Verify the effective default with `python3 scripts/check.py` and check for client overrides.
+- **Experiment** — Ask about workload before planning. Keep scored replay runs at `0`. If comparing temperatures, record separate task results and the deployment choice in the private `DECISIONS.md`. On deployment, apply and verify the chosen value as above.
+
 ## Path A · Reproduce the server
 
 Use the pinned assets in `configs/` and deployment instructions in the README. Skip the campaign templates, archive and research steps. Check compatibility and compare the installed versions with the pins before downloading. Do not replace another server that occupies the configured port. Verify discovery and authentication, then run the chat check when inference is appropriate. Set up only the requested clients and access routes. Report what was tested.

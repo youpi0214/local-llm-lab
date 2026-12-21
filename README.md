@@ -16,6 +16,20 @@ A self-hosted [Basalt](https://github.com/jesdga95/basalt/tree/v0.10.0) setup fo
 | Tune Basalt on another machine | [Checkpointed campaign](#checkpointed-campaign) screens four profiles at 128K and tests the fastest passing one on two 232K cases. |
 | Repeat the wider three-engine experiment with an agent | [Agent instructions](AGENTS.md) and the [original prompt](prompts/long-context-inference-benchmark.md). SmallTide and Strata need local adapters. |
 
+## Choose your temperature
+
+Both paths let you choose how much the model varies its answers. You can also ask your agent, “I mainly use this model for ___. Which temperature would you recommend and why?”
+
+| Goal | Starting point | Trade-off |
+|---|---|---|
+| Reproduce the original coding setup or compare benchmark runs | `0` | Picks the most likely next token. Repeated attempts can follow the same wrong path. |
+| Use Qwen4 in thinking mode for coding, debugging or chat | `1.0` | Samples among likely tokens. Retries can explore different solutions and results can vary. |
+
+[Qwen’s model card](https://huggingface.co/Qwen/Qwen4-35B-A3B#best-practices) recommends `1.0` with `top_p=0.95` and `top_k=20` for thinking mode. Check the model card again if you change models or disable thinking. The published benchmarks used `0`. They do not establish which value solves more coding tasks.
+
+- **Reproduction** — Keep the service default of `0` for the original profile or [set your preference](#2-start-the-service) before starting it.
+- **Experiment** — The bundled replay explicitly sends `0` regardless of the service default. Compare candidate temperatures separately on the same real tasks across several attempts. For coding, compare passing tests and successful tool calls before speed. Use your preferred value when deploying the winner.
+
 ## Experiment files
 
 | Location | Purpose |
@@ -85,12 +99,23 @@ The installer downloads the pinned archive and weights, verifies [SHA-256 digest
 
 ### 2. Start the service
 
+Skip this first block for the reference temperature of `0` on a fresh install. To choose another value, replace `1.0` below with your preferred nonnegative number. This command replaces your local temperature setting.
+
+```bash
+mkdir -p ~/.config/basalt-local
+echo 'BASALT_TEMPERATURE=1.0' > ~/.config/basalt-local/sampling.env
+```
+
+Install the service unit below. If upgrading an existing installation, reinstall the unit once to enable this setting.
+
 ```bash
 install -Dm644 services/basalt-local.service ~/.config/systemd/user/basalt-local.service
 systemctl --user daemon-reload
 systemctl --user enable --now basalt-local.service
 systemctl --user status basalt-local.service --no-pager
 ```
+
+If the service was already running, wait for requests to finish and run `systemctl --user restart basalt-local.service`. For later changes, edit the file and restart. Set the value to `0` to restore the reference profile.
 
 ### 3. Check the API
 
@@ -99,7 +124,7 @@ python3 scripts/check.py
 python3 scripts/check.py --chat
 ```
 
-The first check verifies access controls and model discovery. The second loads the model and checks reasoning, streaming and tool calls. Allow time for the service to start.
+The first check verifies access controls and model discovery and prints the server temperature. A temperature sent by OpenCode, Open WebUI or another client takes precedence. Omit it in the client to inherit the server setting. The second loads the model and checks reasoning, streaming and tool calls. Allow time for the service to start.
 
 | Interface | Value |
 |---|---|

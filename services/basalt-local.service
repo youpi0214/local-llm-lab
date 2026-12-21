@@ -6,7 +6,9 @@ StartLimitBurst=5
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/basalt-local/runtime
-ExecStart=%h/.local/share/basalt-local/runtime/bin/basalt serve --config %h/.local/share/basalt-local/config.json --api-key-file %h/.local/share/basalt-local/api.key --image-remote-only --temperature 0 --reasoning-effort high --min-free-vram-mib 12000 --lazy --idle-unload 600
+Environment=BASALT_TEMPERATURE=0
+EnvironmentFile=-%h/.config/basalt-local/sampling.env
+ExecStart=%h/.local/share/basalt-local/runtime/bin/basalt serve --config %h/.local/share/basalt-local/config.json --api-key-file %h/.local/share/basalt-local/api.key --image-remote-only --temperature ${BASALT_TEMPERATURE} --reasoning-effort high --min-free-vram-mib 12000 --lazy --idle-unload 600
 Restart=on-failure
 RestartSec=12
 RestartPreventExitStatus=78
