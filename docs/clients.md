@@ -86,3 +86,7 @@ versions in scripts/setup-tools.py and rerun the tests. To remove the tools,
 delete only context7 and playwright under mcp.servers in the global config
 and run `opencode reload`. Keep the searxng entry. Restore the entire backup
 only if no other settings have changed since installation.
+
+## Optional hybrid coding
+
+Follow the [OpenCode consultation module](../modules/opencode/README.md) after the primary endpoint works. It starts in local mode. A Zed custom ACP agent can use the same OpenCode executable as the terminal. Preserve other agent servers and review the selected model on new threads. Open WebUI conversations use their own client configuration.

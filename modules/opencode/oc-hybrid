@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+import json,sys,time,os,collections,datetime
+from pathlib import Path
+home=Path.home()
+base=home/'.local/state/oc-hybrid'
+f=home/'.config/opencode/hybrid.json'
+p=json.loads(f.read_text())
+op=sys.argv[1] if len(sys.argv)>1 else 'status'
+if op in ('local','manual','auto'):
+    p['mode']=op
+    os.umask(0o077)
+    tmp=f.with_suffix('.tmp')
+    tmp.write_text(json.dumps(p,indent=2)+'\n')
+    tmp.replace(f)
+    print('Mode',op)
+elif op=='status':
+    print(json.dumps(p,indent=2))
+    cooldown=base/'cooldown'
+    print('Pending',len(list(base.glob('pending-????????????????????'))),'busy',(base/'running').exists(),'cooldown seconds',max(0,int(int(cooldown.read_text())/1000-time.time())) if cooldown.exists() else 0)
+elif op=='retry':
+    (base/'cooldown').unlink(missing_ok=True)
+    print('Cooldown cleared. Send [resume] in the affected session.')
+elif op=='stats':
+    log=base/'events.jsonl'
+    rows=[json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+    done={r['task']:r for r in rows if r['event']=='finish'}
+    attempts=[r for r in rows if r['event']=='attempt']
+    replies=[r for r in rows if r['event']=='returned']
+    local=sum(not r['calls'] and not r['pending'] for r in done.values())
+    print('Finished turns',len(done),'local without pending review',local, f'{local/len(done):.1%}' if done else 'n/a')
+    for key in ['agent','reason']:print(key,dict(collections.Counter(r[key] for r in attempts)))
+    print('Replies',len(replies),'/',len(attempts),'observed passing validation after advice',sum(bool(r['resolved']) for r in done.values()))
+    print('Measured primary tokens (when available)',dict(sum((collections.Counter(r.get('tokens',{})) for r in done.values()),collections.Counter())))
+    print('Handoff bytes attempted',sum(r['bytes'] for r in attempts),'frontier tokens and savings unavailable')
+    for path in (home/'.cache/omarchy/agent-usage').glob('codex-limits-*.json'):
+        d=json.loads(path.read_text())
+        print('Omarchy cached Codex account, shared across apps',d.get('tierLabel'),datetime.datetime.fromtimestamp(d['fetchedAtMs']/1000).isoformat())
+        for row in d.get('limits',[]):print(row['label'],format(row['percent'],'.0%'),'used, reset',row.get('resetsAt'))
+else:sys.exit('oc-hybrid status|stats|local|manual|auto|retry')

@@ -1,0 +1,25 @@
+{
+  "mode": "local",
+  "available": true,
+  "calls": 3,
+  "depth": 2,
+  "bytes": 6500,
+  "replyBytes": 6000,
+  "retries": 0,
+  "cooldownMinutes": 30,
+  "failures": 2,
+  "modules": 3,
+  "sol": {
+    "id": "gpt-6.2-sol",
+    "variant": "low"
+  },
+  "astra": {
+    "id": "gpt-6.3-astra",
+    "variant": "medium"
+  },
+  "primary": {
+    "agent": "main",
+    "providerID": "basalt",
+    "id": "qwen4"
+  }
+}
