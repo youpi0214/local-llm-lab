@@ -14,6 +14,16 @@ A self-hosted [Basalt](https://github.com/jesdga95/basalt/tree/v0.10.0) setup fo
 | Tune Basalt on another machine | [Checkpointed campaign](#checkpointed-campaign) screens four profiles at 128K and tests the fastest passing one on two 232K cases. |
 | Repeat the wider three-engine experiment with an agent | [Agent instructions](AGENTS.md) and the [original prompt](prompts/long-context-inference-benchmark.md). SmallTide and Strata need local adapters. |
 
+## Experiment files
+
+| Location | Purpose |
+|---|---|
+| [Templates](templates/) | Blank forms for hardware, research, selections, planning and decisions |
+| [Reference archive](archive/reference-experiment/) | Sanitized notes, software versions and all 17 historical benchmark runs |
+| `~/.local/state/ai-campaign/` | Your private notes, job plan, checkpoints and measurements |
+
+Reproduction uses the pinned files in `configs/`. The experiment worker reads its own private state. Neither path uses the reference archive to decide what has already run.
+
 ## Reference hardware
 
 This is the machine used for the measurements. The figures describe one tested configuration. Minimum hardware and performance on other systems have not been established.
@@ -102,7 +112,9 @@ The server listens on loopback. Follow the [client guide](docs/clients.md) for o
 
 **Returning to an existing run?** Start with `python3 orchestrator/campaign.py status`. A healthy worker can finish without an agent or open terminal. If it stopped, resume it after checking the reason. A restarted worker verifies saved results and reruns only incomplete or invalidated jobs.
 
-For a new run, complete step 1 of the quick start. Reserve the GPU for testing. The campaign starts its own temporary servers. Leave the regular inference service stopped or idle with the weights unloaded, and keep clients from starting new work during the experiment.
+For a new study, optionally run `python3 orchestrator/campaign.py prepare` before research. Fill in the working copies of the five templates with your own observations or follow the [agent guide](AGENTS.md). This command starts no jobs. The `init` command also creates any missing forms and preserves your edits.
+
+For a new Basalt run, complete step 1 of the quick start. Reserve the GPU for testing. The campaign starts its own temporary servers. Leave the regular inference service stopped or idle with the weights unloaded, and keep clients from starting new work during the experiment.
 
 Run from a trusted checkout that will stay at the same path. The following commands initialize the local plan, register the systemd user service and begin the benchmark.
 

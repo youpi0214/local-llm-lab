@@ -12,6 +12,7 @@ from pathlib import Path
 from checkpoints import atomic, load, open_database, write
 from make_plan import build
 from scheduler import SERVICE, worker
+from workspace import job_index, prepare_notes
 
 HOME = Path.home() / ".local/state/ai-campaign"
 
@@ -59,19 +60,18 @@ def initialize(folder, source):
     if plan_path.exists():
         raise SystemExit("A campaign already exists. Resume it or archive it first.")
 
+    if any((folder / name).exists() for name in ("jobs.db", "STATE.json", "attempts")):
+        raise SystemExit(
+            "Existing campaign evidence found. Restore its plan or archive the workspace first."
+        )
+
     plan = load(Path(source)) if source else build()
     validate_plan(plan)
     plan["id"] = uuid.uuid4().hex
-    write(plan_path, plan)
 
-    atomic(
-        folder / "PLAN.md",
-        "# Campaign "
-        + plan["id"]
-        + "\n\n"
-        + "\n".join("- " + job["name"] for job in plan["jobs"])
-        + "\n",
-    )
+    prepare_notes(folder)
+    atomic(folder / "JOBS.md", job_index(plan))
+    write(plan_path, plan)
 
     write(
         folder / "STATE.json",
@@ -136,6 +136,7 @@ def parse_args():
     parser.add_argument(
         "action",
         choices=[
+            "prepare",
             "init",
             "worker",
             "start",
@@ -159,6 +160,11 @@ def run_exclusive(folder, options):
         except BlockingIOError:
             raise SystemExit("Worker active")
 
+        if options.action == "prepare":
+            prepare_notes(folder)
+            print(folder)
+            return
+
         if options.action == "init":
             return initialize(folder, options.value)
 
@@ -172,7 +178,7 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     plan_path = folder / "plan.json"
 
-    if options.action in ("init", "retry-failed"):
+    if options.action in ("prepare", "init", "retry-failed"):
         return run_exclusive(folder, options)
 
     if options.action == "status":

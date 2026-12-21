@@ -2,6 +2,12 @@
 
 Use the owner's goal to choose the path below. The benchmark prompt is a historical work order. Only run a campaign when requested. The [reference hardware](README.md#reference-hardware) describes the original test system.
 
+## Keep reference material separate
+
+- Treat `archive/reference-experiment/` and the README performance tables as historical examples only. Never import them as a plan, current hardware, model choices, benchmark evidence or recovery checkpoints.
+- The public `templates/` directory contains blank forms. Edit only the private working copies. Do not write observations to the checkout.
+- When the original prompt mentions `~/ai-server/`, use `~/.local/state/ai-campaign/` for this repository's experiment files. Leave unrelated installations and prior workspaces untouched.
+
 ## First steps on every return
 
 1. Read the [README](README.md) and [recovery guide](docs/recovery.md). Inspect `~/.local/state/ai-campaign/` for a saved plan, state, report and job database. If the campaign exists, run `python3 orchestrator/campaign.py status` from the matching checkout.
@@ -10,14 +16,28 @@ Use the owner's goal to choose the path below. The benchmark prompt is a histori
 
 ## Path A · Reproduce the server
 
-Use the pinned assets and deployment instructions in the README. Check compatibility and compare the installed versions with the pins before downloading. Do not replace another server that occupies the configured port. Verify discovery and authentication, then run the chat check when inference is appropriate. Set up only the requested clients and access routes. Report what was tested.
+Use the pinned assets in `configs/` and deployment instructions in the README. Skip the campaign templates, archive and research steps. Check compatibility and compare the installed versions with the pins before downloading. Do not replace another server that occupies the configured port. Verify discovery and authentication, then run the chat check when inference is appropriate. Set up only the requested clients and access routes. Report what was tested.
 
 ## Path B · Tune for the owner's machine
 
 Read [the original prompt](prompts/long-context-inference-benchmark.md) for scoring, hardware discovery, selection and failure rules. The checked-in queue stores state under `~/.local/state/ai-campaign/`. Use that location for this implementation. Keep the public Git checkout separate from any private workspace described in the prompt.
 
-1. Write the machine-specific plan, fit calculations, time estimates and exclusions. Record verified research and installations as they finish. The built-in snapshot captures a subset of the inventory. Supplement it for the full study without collecting host identifiers.
-2. Run the offline tests. For a Basalt-only study use the default plan. For the full study, inspect the [version pins](benchmarks/versions.json) and implement local engine adapters for SmallTide and Strata. Use the [job contract](docs/recovery.md#job-contract). Include separate screening and selection groups for each engine. Record an explicit blocker for unavailable engines.
+For a new study, run `python3 orchestrator/campaign.py prepare` before research or installation. It creates the five private notes. On return, read the existing notes and check the live queue before continuing. If only the notes exist, continue the planning stage. Run `init` once the job definitions are ready.
+
+### Fill the private notes
+
+| File | What to record |
+|---|---|
+| `HARDWARE.md` | Fresh measurements. Supplement the worker snapshot with the full inventory requested in the prompt. |
+| `RESEARCH.md` | Current upstream sources, release checks, compatibility and blockers. |
+| `SELECTIONS.md` | Chosen packs, locked revisions, fit calculations and reasons for exclusions. |
+| `PLAN.md` | Machine-specific strategy, dependencies, time estimates and scoring criteria. |
+| `DECISIONS.md` | Corrections, recovery events, open questions and final decisions. |
+
+### Execute and hand off
+
+1. Record verified research and installation milestones as they finish. Keep host identifiers out of your notes.
+2. Run the offline tests. For a Basalt-only study use the default plan. For the full study, verify suitable upstream revisions independently and implement local engine adapters for SmallTide and Strata. Use the [job contract](docs/recovery.md#job-contract). Include separate screening and selection groups for each engine. Record an explicit blocker for unavailable engines.
 3. Lock exact weights, engine binaries, runtime settings and fixture inputs. Add any needed compatibility, execution and stability checks as separate jobs. Keep runtime fallbacks on the same weights. Avoid simultaneous GPU jobs, unrelated process termination and changes to a working production service.
 4. Start the durable worker. Preserve verified results when taking over another session. Use bounded retries for infrastructure failures. Keep failed quality checks as evidence. Never substitute historical results for new measurements.
 5. Report every tested configuration, missing case and uncertainty. Distinguish cold model loading from uncached input and cached follow-ups. Return the deployment decision to the owner.

@@ -35,3 +35,18 @@ __pycache__/
 /results/
 /configs/production.json
 .ruff_cache/
+
+# Keep accidentally generated root-level experiment files out of the public tree.
+/HARDWARE.md
+/RESEARCH.md
+/SELECTIONS.md
+/PLAN.md
+/DECISIONS.md
+/JOBS.md
+/STATE.json
+/plan.json
+/report.md
+/reports/
+/research/
+/attempts/
+/inventory-*.json

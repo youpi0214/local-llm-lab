@@ -208,3 +208,63 @@ class Recovery(unittest.TestCase):
         self.assertFalse((self.state / row["evidence"] / "trial.key").exists())
         self.cli("worker")
         self.assertEqual(self.jobs()["pilot"]["attempts"], 1)
+
+    def test_prepare_only_creates_missing_notes(self):
+        self.cli("prepare")
+
+        expected = {
+            "HARDWARE.md",
+            "RESEARCH.md",
+            "SELECTIONS.md",
+            "PLAN.md",
+            "DECISIONS.md",
+        }
+        self.assertEqual({path.name for path in self.state.glob("*.md")}, expected)
+
+        for name in expected:
+            template = (ROOT / "templates" / name).read_text()
+            self.assertEqual((self.state / name).read_text(), template)
+
+        self.assertFalse((self.state / "jobs.db").exists())
+        self.assertFalse((self.state / "plan.json").exists())
+
+        notes = self.state / "PLAN.md"
+        notes.write_text("My local experiment plan")
+        (self.state / "RESEARCH.md").unlink()
+
+        self.cli("prepare")
+        self.assertTrue((self.state / "RESEARCH.md").exists())
+
+        self.init(task("pilot"))
+        self.assertIn("pilot", (self.state / "JOBS.md").read_text())
+
+        self.cli("worker")
+        self.cli("resume", "--foreground")
+        self.assertEqual(notes.read_text(), "My local experiment plan")
+        self.assertEqual(self.jobs()["pilot"]["attempts"], 1)
+
+    def test_fresh_campaign_excludes_historical_results(self):
+        self.cli("init")
+
+        self.assertEqual(self.jobs(), {})
+        self.assertFalse((self.state / "benchmark-results.json").exists())
+        self.assertFalse((self.state / "versions.json").exists())
+
+        plan = (self.state / "plan.json").read_text()
+        self.assertNotIn("archive/reference-experiment", plan)
+        self.assertEqual(len(json.loads(plan)["jobs"]), 6)
+
+        for template in (ROOT / "templates").glob("*.md"):
+            self.assertEqual(
+                (self.state / template.name).read_bytes(), template.read_bytes()
+            )
+
+    def test_missing_plan_cannot_replace_existing_checkpoint(self):
+        self.init(task("pilot"))
+        self.cli("worker")
+        original = self.jobs()
+
+        (self.state / "plan.json").unlink()
+        self.cli("init", code=1)
+
+        self.assertEqual(self.jobs(), original)

@@ -92,7 +92,10 @@ class ProjectTests(unittest.TestCase):
             self.assertFalse(replay.score(i, stream[1:], 0)["passed"])
 
     def test_archive(self):
-        runs = json.loads((ROOT / "benchmarks/results.json").read_text())
+        archive = ROOT / "archive/reference-experiment"
+        runs = json.loads((archive / "benchmark-results.json").read_text())
+        versions = json.loads((archive / "versions.json").read_text())
+        self.assertEqual(set(versions), {"Basalt", "SmallTide", "Strata"})
         self.assertEqual(len(runs), 17)
         self.assertEqual({r["engine"] for r in runs}, {"Basalt", "SmallTide", "Strata"})
         for r in runs:

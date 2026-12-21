@@ -22,13 +22,21 @@ journalctl --user -u ai-campaign.service -n 30 --no-pager
 
 Wait for the worker to exit after requesting a pause or stop before issuing a resume. With no systemd service, use `python3 orchestrator/campaign.py resume --foreground`. Exit codes are 0 for complete or paused, 2 for unresolved work and 9 when a second worker attempts to run.
 
+## Before the first job
+
+Run `python3 orchestrator/campaign.py prepare` to create private Markdown forms before selecting engines. The agent or operator fills them in. Repeating the command creates only missing notes. A workspace with notes alone is still in planning.
+
+Run `init` once the plan is ready. It preserves the five notes, creates a separate generated job index and assigns a new campaign ID. The worker never copies archived measurements into active state. If an older campaign already has an editable or generated PLAN.md, keep that file. The job database and verified receipts remain authoritative.
+
 ## What survives
 
 Each job gets its own private directory. The job record commits before launch. A successful adapter writes one JSON result. The worker verifies it and commits a receipt before marking the attempt complete in SQLite. If power fails between those writes, the next worker can finish the commit from the receipt. A failure before the receipt can cause the **current job** to run again. Make custom job side effects safe to repeat.
 
 | File under `~/.local/state/ai-campaign/` | Purpose |
 |---|---|
-| `plan.json` and `PLAN.md` | Reviewed job definitions, campaign ID and order |
+| `HARDWARE.md`, `RESEARCH.md`, `SELECTIONS.md` | Local observations, evidence and engine choices |
+| `PLAN.md` and `DECISIONS.md` | Editable study plan and decisions |
+| `plan.json` and `JOBS.md` | Machine-readable job definitions, campaign ID and generated order |
 | `jobs.db` | SQLite queue, attempt times, exit codes, reasons and result hashes |
 | `STATE.json` and `report.md` | Human-readable progress, metrics and evidence paths |
 | `inventory-*.json` | Local hardware and environment snapshots per worker start |
