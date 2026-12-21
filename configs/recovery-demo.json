@@ -1,0 +1,46 @@
+{
+  "jobs": [
+    {
+      "name": "fixture",
+      "script": "tests/campaign_task.py",
+      "args": [
+        "ok"
+      ],
+      "hardware": false,
+      "files": [
+        "benchmarks/fixtures.py",
+        "benchmarks/replay.py"
+      ]
+    },
+    {
+      "name": "interrupt",
+      "script": "tests/campaign_task.py",
+      "args": [
+        "wait"
+      ],
+      "hardware": false,
+      "needs": [
+        "fixture"
+      ],
+      "files": [
+        "benchmarks/fixtures.py",
+        "benchmarks/replay.py"
+      ]
+    },
+    {
+      "name": "fallback",
+      "script": "tests/campaign_task.py",
+      "args": [
+        "oom"
+      ],
+      "hardware": false,
+      "fallback": [
+        "smaller"
+      ],
+      "files": [
+        "benchmarks/fixtures.py",
+        "benchmarks/replay.py"
+      ]
+    }
+  ]
+}

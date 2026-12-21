@@ -1,0 +1,19 @@
+[Unit]
+Description=Local benchmark campaign with verified checkpoints
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/state/ai-campaign/source
+ExecStart=/usr/bin/python3 orchestrator/campaign.py worker
+Restart=on-failure
+RestartPreventExitStatus=2 9
+RestartSec=12
+TimeoutStopSec=25
+KillMode=mixed
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

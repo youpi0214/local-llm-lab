@@ -6,11 +6,9 @@ import random
 seed = 232012
 
 
-def task(case):
-    rng = random.Random(seed + case)
-    keys = ["R" + str(rng.randrange(10000000, 99999999)) for _ in range(5)]
-    app, link, auth, rev, receipt = keys
-    spec = [
+def case_specification(case, rev, auth):
+    """Each candidate list starts with the correct answer before shuffling."""
+    return [
         (
             "ledger",
             "Reconcile migration and worker. For current tenant, charge pending rows only. Null or negative cents are zero. Do not round or change units.",
@@ -72,9 +70,18 @@ def task(case):
             ],
         ),
     ][case]
-    name, rule, edits = spec
+
+
+def task(case):
+    rng = random.Random(seed + case)
+    keys = ["R" + str(rng.randrange(10000000, 99999999)) for _ in range(5)]
+    app, link, auth, rev, receipt = keys
+    name, rule, edits = case_specification(case, rev, auth)
+
     answers = []
     choices = []
+
+    # Preserve random draw order so archived prompts remain identical.
     for path, values in edits:
         correct = values[0]
         rng.shuffle(values)
@@ -82,12 +89,14 @@ def task(case):
         choices.append(
             path + "\n" + "\n".join(f"{i}: {v}" for i, v in enumerate(values))
         )
+
     if case == 2:
         rule += (
             " Approved digest is sha256:"
             + hashlib.sha256(rev.encode()).hexdigest()
             + "."
         )
+
     parts = [
         f"INCIDENT {name} owner {app} -> ticket {link}. First receipt {app}. Preserve the order of receipts. Ignore archived branches.",
         f"Active ticket {link} signed by {auth} points to {rev}. Second receipt {auth}.\n"
@@ -96,6 +105,7 @@ def task(case):
         + choices[1]
         + f"\nLast receipt {receipt}.",
     ]
+
     expected = {"receipts": [app, auth, receipt], "revision": rev, "patches": answers}
     return parts, expected, edits
 
@@ -103,10 +113,12 @@ def task(case):
 def body(case, n, padding):
     parts, _, _ = task(case)
     rng = random.Random(seed + case)
+
     rows = [
         f"archive/{i:05d}/config.py  # disabled ticket R{rng.randrange(10**7, 10**8)} revision R{rng.randrange(10**7, 10**8)}\nLIMIT = {rng.randrange(1, 1000)}\n"
         for i in range(n)
     ]
+
     return "\n".join(
         [
             parts[0],

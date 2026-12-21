@@ -6,6 +6,14 @@ A self-hosted [Basalt](https://github.com/jesdga95/basalt/tree/v0.10.0) setup fo
 
 [Quick start](#quick-start) · [Benchmark results](benchmarks/README.md) · [Original benchmark prompt](prompts/long-context-inference-benchmark.md) · [Clients and remote access](docs/clients.md) · [Operations](docs/operations.md)
 
+## Choose a path
+
+| Goal | Start here |
+|---|---|
+| Reproduce the deployed server | [Quick start](#quick-start) installs the selected Basalt profile. No tuning campaign is required. |
+| Tune Basalt on another machine | [Checkpointed campaign](#checkpointed-campaign) screens four profiles at 128K and tests the fastest passing one on two 232K cases. |
+| Repeat the wider three-engine experiment with an agent | [Agent instructions](AGENTS.md) and the [original prompt](prompts/long-context-inference-benchmark.md). SmallTide and Strata need local adapters. |
+
 ## Reference hardware
 
 This is the machine used for the measurements. The figures describe one tested configuration. Minimum hardware and performance on other systems have not been established.
@@ -90,6 +98,33 @@ The first check verifies access controls and model discovery. The second loads t
 
 The server listens on loopback. Follow the [client guide](docs/clients.md) for optional private HTTPS, Open WebUI and OpenCode. See [operations](docs/operations.md) for headless startup, troubleshooting and removal.
 
+## Checkpointed campaign
+
+**Returning to an existing run?** Start with `python3 orchestrator/campaign.py status`. A healthy worker can finish without an agent or open terminal. If it stopped, resume it after checking the reason. A restarted worker verifies saved results and reruns only incomplete or invalidated jobs.
+
+For a new run, complete step 1 of the quick start. Reserve the GPU for testing. The campaign starts its own temporary servers. Leave the regular inference service stopped or idle with the weights unloaded, and keep clients from starting new work during the experiment.
+
+Run from a trusted checkout that will stay at the same path. The following commands initialize the local plan, register the systemd user service and begin the benchmark.
+
+```bash
+python3 orchestrator/campaign.py init
+ln -sT "$PWD" ~/.local/state/ai-campaign/source
+install -Dm644 services/ai-campaign.service ~/.config/systemd/user/ai-campaign.service
+systemctl --user daemon-reload
+python3 orchestrator/campaign.py start
+```
+
+| Action | Command |
+|---|---|
+| Inspect current state and lock | `python3 orchestrator/campaign.py status` |
+| Finish current job, then pause | `python3 orchestrator/campaign.py pause` |
+| Interrupt current job | `python3 orchestrator/campaign.py stop` |
+| Revalidate and continue | `python3 orchestrator/campaign.py resume` |
+| Authorize a failed infrastructure job to run again | `python3 orchestrator/campaign.py retry-failed JOB_ID_PREFIX`, then `resume` |
+| View the local report | `python3 orchestrator/campaign.py report` |
+
+Use `start --foreground` or `resume --foreground` without systemd. See [recovery and agent handoff](docs/recovery.md) for reboot persistence, offline tests and custom plans. Checkpoints cover individual jobs. Interrupted model generations restart from the beginning of that case.
+
 ## Reproduce the benchmark
 
 The [original prompt](prompts/long-context-inference-benchmark.md) describes the wider three-engine experiment. Read it before giving it to an agent. It calls for system inspection, downloads, service management and extended GPU workloads. The installer does not execute it.
@@ -101,7 +136,7 @@ python3 -m unittest discover -s tests -v
 python3 benchmarks/replay.py 0 --dry-run
 ```
 
-The [replay guide](benchmarks/README.md) explains how to run the synthetic Basalt cases. The repository includes selected measurements from 17 runs. It excludes weights, binaries, credentials, chat history, personal usage counters, raw event streams and host inventories.
+For one request against an existing local service, the [replay guide](benchmarks/README.md) explains how to run the synthetic Basalt cases. The repository includes selected measurements from 17 runs. It excludes weights, binaries, credentials, chat history, personal usage counters, raw event streams and host inventories.
 
 ## Scope and attribution
 
