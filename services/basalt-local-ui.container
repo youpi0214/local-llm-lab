@@ -1,0 +1,31 @@
+[Unit]
+Description=Open WebUI for local Basalt
+After=basalt-local.service
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Container]
+Image=ghcr.io/open-webui/open-webui@sha256:ae2ef439620b3f3b1feeddcbf2ef153710788b7a0092b97095358518bff0851f
+Pull=never
+ContainerName=basalt-local-ui
+Network=host
+NoNewPrivileges=true
+EnvironmentFile=%h/.local/share/basalt-local/settings.env
+EnvironmentFile=%h/.local/share/basalt-local/private.env
+EnvironmentFile=%h/.local/share/basalt-local/bootstrap.env
+Volume=basalt-local-ui-data:/app/backend/data
+PodmanArgs=--memory=2560m --memory-swap=3072m --cpus=2 --cpu-shares=256
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=180
+CPUWeight=25
+MemoryHigh=2G
+MemoryMax=2560M
+
+[Install]
+WantedBy=default.target
+
+[Quadlet]
+DefaultDependencies=false

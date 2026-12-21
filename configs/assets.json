@@ -1,0 +1,12 @@
+{
+  "runtime": {
+    "file": "basalt-v0.10.0-linux-x64.tar.gz",
+    "url": "https://github.com/jesdga95/basalt/releases/download/v0.10.0/basalt-v0.10.0-linux-x64.tar.gz",
+    "sha256": "9770620da927d1cb6e6d3e0a5235f04f3cd12d49457ae837060ded0833251392"
+  },
+  "model": {
+    "file": "Qwen4-35B-A3B-NVFP4.basalt",
+    "url": "https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/resolve/e986e975935d96b01f491dd9f9bf4ca9dce112d5/Qwen4-35B-A3B-NVFP4.basalt",
+    "sha256": "09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0"
+  }
+}

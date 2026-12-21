@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "models": [
+    {
+      "model": "Qwen4-35B-A3B-NVFP4.basalt",
+      "alias": "qwen4",
+      "gpu": 0,
+      "kv": "nvfp4",
+      "max-context": 262144,
+      "ple-io": "direct",
+      "vision": "dynamic"
+    }
+  ],
+  "server": {
+    "port": 18730,
+    "host": "127.0.0.1"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "provider": {
+    "basalt": {
+      "name": "Basalt",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "https://your-server.example.invalid/v1",
+        "apiKey": "{file:~/.config/basalt/tower.key}",
+        "timeout": 600000
+      },
+      "models": {
+        "qwen4": {
+          "name": "Qwen4 35B A3B (Basalt)",
+          "limit": {
+            "context": 262144,
+            "input": 232000,
+            "output": 16384
+          },
+          "tool_call": true,
+          "reasoning": true,
+          "interleaved": {
+            "field": "reasoning_content"
+          }
+        }
+      }
+    }
+  }
+}

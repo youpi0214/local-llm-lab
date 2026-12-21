@@ -1,0 +1,26 @@
+{
+  "Basalt": {
+    "tag": "v0.10.0",
+    "commit": "a4cfc94f798402d9895a55a68fdd3fafcc6ec429",
+    "model": "jesdga/Qwen4-35B-A3B-Basalt",
+    "revision": "e986e975935d96b01f491dd9f9bf4ca9dce112d5",
+    "pack": "Qwen4-35B-A3B-NVFP4.basalt",
+    "precision": "calibrated NVFP4 experts, INT8 dense, IQ4_NL PLE"
+  },
+  "SmallTide": {
+    "tag": "v0.4.3",
+    "commit": "49959b5c00629ef34ee7e037c62447ec3a24119f",
+    "model": "RadixArk/Qwen4-35B-A3B-NVFP4",
+    "revision": "b5e5f103d0413640b83981af5b9cb932fd0e6d53",
+    "pack": "RadixArk/Qwen4-35B-A3B-NVFP4",
+    "precision": "NVFP4 stock checkpoint"
+  },
+  "Strata": {
+    "tag": "v0.2.36",
+    "commit": "498e83443241ed51e7054ce5c89dcd90406aa10f",
+    "model": "strata-engine/Qwen4-35B-A3B-Strata",
+    "revision": "7075570aadec5c33168c9295521d032bc2b83c48",
+    "pack": "Qwen4-35B-A3B-Balanced.strata",
+    "precision": "mixed 4.85 bits/expert weight average, Q4 PLE"
+  }
+}

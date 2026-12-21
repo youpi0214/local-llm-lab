@@ -1,0 +1,33 @@
+{
+  "providers": {
+    "basalt": {
+      "name": "Basalt",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://your-server.example.invalid/v1",
+        "apiKey": "{file:~/.config/basalt/tower.key}",
+        "timeout": 600000
+      },
+      "models": {
+        "qwen4": {
+          "name": "Qwen4 35B A3B (Basalt)",
+          "limit": {
+            "context": 262144,
+            "input": 232000,
+            "output": 16384
+          },
+          "capabilities": {
+            "tools": true,
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          }
+        }
+      }
+    }
+  }
+}
