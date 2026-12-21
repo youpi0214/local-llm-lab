@@ -8,7 +8,13 @@ Use the owner's goal to choose the path below. The benchmark prompt is a histori
 - The public `templates/` directory contains blank forms. Edit only the private working copies. Do not write observations to the checkout.
 - When the original prompt mentions `~/ai-server/`, use `~/.local/state/ai-campaign/` for this repository's experiment files. Leave unrelated installations and prior workspaces untouched.
 
-## First steps on every return
+## Guided setup and existing deployments
+
+For a new user, follow [guided setup](docs/onboarding.md) first. Ask about workloads, preferred level of guidance, machine roles, privacy and budget. Discover before recommending software. Run the matching plan on each host, state the evidence and uncertainties, and agree on a reversible scope. A client can reuse an endpoint without installing inference locally. Offer a manual path for unknown hardware and never silently substitute a cloud service.
+
+Respect existing configurations, repository restrictions and credentials. Keep private state outside Git. Distinguish an approved installation from a request for advice. Do not launch benchmarks as part of onboarding. Hand back checks that actually ran and explain how to undo the changes.
+
+## First steps on every campaign return
 
 1. Read the [README](README.md) and [recovery guide](docs/recovery.md). Inspect `~/.local/state/ai-campaign/` for a saved plan, state, report and job database. If the campaign exists, run `python3 orchestrator/campaign.py status` from the matching checkout.
 2. Check the worker lock, systemd status, active GPU workloads and available resources. Let a healthy worker continue. Check whether a pause or stop was deliberate before resuming. Preserve old attempts and investigate any mismatch between the summary and SQLite.

@@ -1,8 +1,16 @@
 # Local LLM Lab
 
-See [tower and laptop architecture](docs/architecture.md) for networking, startup and verification.
+Use your own coding agent to discover your hardware, select a deployment and validate local AI for coding and chat. You can start with a single computer or connect a workstation to an existing server.
 
-Agent-driven benchmarking, tuning and deployment of local LLMs on consumer hardware. The reference setup runs Qwen4 on a single 16 GB GPU.
+**[Start with guided setup](docs/onboarding.md)** or paste this into your agent in the repository root.
+
+> Read AGENTS.md, inspect my hardware and existing environment, discuss my requirements with me, and help me build my own local-first AI development infrastructure.
+
+For a read-only first look run `python3 -B -m lab discover` and `python3 -B -m lab plan`. No GPU or model download is required for these commands.
+
+## Reference deployment
+
+See [tower and laptop architecture](docs/architecture.md) for networking, startup and verification. The following figures describe the original experiment.
 
 A self-hosted [Basalt](https://github.com/jesdga95/basalt/tree/v0.10.0) setup for coding and everyday chat. One Qwen4-35B-A3B model serves OpenCode and Open WebUI through an authenticated, OpenAI-compatible API. The server can run without a desktop session.
 

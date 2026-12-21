@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "id": "basalt/qwen4",
+      "engine": "basalt",
+      "status": "reference",
+      "roles": ["coding", "chat"],
+      "context": 262144,
+      "requirements": {
+        "os": ["Linux"],
+        "arch": ["x86_64", "amd64"],
+        "avx2": true,
+        "free_disk_mib": 40960,
+        "gpu_vendor": "nvidia",
+        "compute_cap": ["12.0"],
+        "vram_mib": 12000
+      },
+      "review": ["Confirm driver and runtime libraries against the quick start", "Check free VRAM on GPU 0 and host RAM under load", "Verify the service port and sampling preference"]
+    }
+  ]
+}
