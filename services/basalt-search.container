@@ -1,0 +1,17 @@
+[Unit]
+Description=Private SearXNG
+[Container]
+Image=docker.io/searxng/searxng@sha256:f8722f426612075bfad6877757da0c2a86f8f2b3e63afa0908f9c63297914c96
+Pull=never
+ContainerName=basalt-search
+PublishPort=127.0.0.1:18732:8080
+Volume=%h/basalt-search/settings.yml:/etc/searxng/settings.yml:ro
+[Service]
+Restart=on-failure
+RestartSec=5
+MemoryMax=1G
+[Install]
+WantedBy=default.target
+
+[Quadlet]
+DefaultDependencies=false

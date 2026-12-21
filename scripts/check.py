@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request as u
 
 DATA = pathlib.Path.home() / ".local/share/basalt-local"
+KEY_FILE = DATA / "api.key"
 BASE_URL = "http://127.0.0.1:18730"
 client = u.build_opener(u.ProxyHandler({}))
 
@@ -19,7 +20,7 @@ def call(path, data=None, auth=True):
     )
 
     if auth:
-        key = (DATA / "api.key").read_text().strip()
+        key = KEY_FILE.read_text().strip()
         req.add_header("Authorization", "Bearer " + key)
 
     return client.open(req, timeout=180)
@@ -150,8 +151,22 @@ def check_tool_call():
     print("Tool call format passed.")
 
 
+def check_web():
+    with client.open("http://127.0.0.1:18731/health", timeout=10) as response:
+        check(json.load(response)["status"] is True, "WebUI health failed")
+    print("WebUI healthy.")
+    url = "http://127.0.0.1:18732/search?q=python&format=json"
+    with client.open(url, timeout=30) as response:
+        rows = json.load(response)["results"]
+        check(any(row.get("url") for row in rows), "No search results")
+    print("SearXNG returned", len(rows), "results.")
+
+
 def main():
+    global KEY_FILE
     parser = argparse.ArgumentParser(description="Check the local Basalt service.")
+    parser.add_argument("--key-file", type=pathlib.Path, default=KEY_FILE)
+    parser.add_argument("--web", action="store_true", help="Check WebUI and send a sample search")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument(
         "--unload", action="store_true", help="Release the loaded model"
@@ -161,6 +176,7 @@ def main():
     )
     options = parser.parse_args()
 
+    KEY_FILE = options.key_file
     check_profile()
     show_temperature()
     if options.unload:
@@ -168,6 +184,8 @@ def main():
         return
 
     check_authentication()
+    if options.web:
+        check_web()
     if options.chat:
         payload = check_reasoning()
         check_streaming(payload)

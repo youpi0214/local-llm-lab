@@ -1,5 +1,7 @@
 # Local LLM Lab
 
+See [tower and laptop architecture](docs/architecture.md) for networking, startup and verification.
+
 Agent-driven benchmarking, tuning and deployment of local LLMs on consumer hardware. The reference setup runs Qwen4 on a single 16 GB GPU.
 
 A self-hosted [Basalt](https://github.com/jesdga95/basalt/tree/v0.10.0) setup for coding and everyday chat. One Qwen4-35B-A3B model serves OpenCode and Open WebUI through an authenticated, OpenAI-compatible API. The server can run without a desktop session.
@@ -180,3 +182,5 @@ For one request against an existing local service, the [replay guide](benchmarks
 ## Scope and attribution
 
 Independent deployment and benchmark project. Basalt, Qwen, Open WebUI and the comparison engines are separate projects with their own licenses. Review the terms for the [model](https://huggingface.co/Qwen/Qwen4-35B-A3B), [pack](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) and software before use or redistribution.
+
+See [Private web search](docs/search.md) to connect Open WebUI and OpenCode to one SearXNG instance.

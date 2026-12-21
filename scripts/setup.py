@@ -108,7 +108,18 @@ def create_webui_credentials():
             file.write(f"WEBUI_ADMIN_PASSWORD={secrets.token_urlsafe(24)}\n")
 
 
-def webui(origin):
+def prepare_search():
+    directory = Path.home() / "basalt-search"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    settings = directory / "settings.yml"
+    if not settings.exists():
+        template = (ROOT / "configs/searxng.yml.example").read_text()
+        with settings.open("x") as file:
+            file.write(template.replace("SECRET_KEY_PLACEHOLDER", secrets.token_hex(32)))
+    print("Prepared", settings)
+
+
+def webui(origin, search=False):
     if origin != "http://127.0.0.1:18731" and not re.fullmatch(
         r"https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?", origin
     ):
@@ -126,6 +137,14 @@ def webui(origin):
         f"WEBUI_SESSION_COOKIE_SECURE={secure}\n"
         f"WEBUI_AUTH_COOKIE_SECURE={secure}\n"
     )
+    if search:
+        settings += (
+            "ENABLE_WEB_SEARCH=true\n"
+            "WEB_SEARCH_ENGINE=searxng\n"
+            "SEARXNG_QUERY_URL=http://127.0.0.1:18732/search?q=<query>\n"
+            "WEB_SEARCH_RESULT_COUNT=5\n"
+            "WEB_SEARCH_CONCURRENT_REQUESTS=2\n"
+        )
     (DATA / "settings.env").write_text(settings)
 
 
@@ -136,14 +155,17 @@ if __name__ == "__main__":
         metavar="ORIGIN",
         help="Prepare optional WebUI after installing Basalt",
     )
+    parser.add_argument("--searxng", action="store_true", help="Prepare private search settings")
     args = parser.parse_args()
 
     os.umask(0o077)
     DATA.mkdir(parents=True, exist_ok=True)
 
+    if args.searxng:
+        prepare_search()
     if args.webui:
-        webui(args.webui)
-    else:
+        webui(args.webui, args.searxng)
+    elif not args.searxng:
         install()
 
     print("Prepared", DATA)

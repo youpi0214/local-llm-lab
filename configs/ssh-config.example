@@ -1,0 +1,5 @@
+# Replace both placeholders. Use a different alias on the opposite machine.
+Host laptop
+    HostName PEER_TAILSCALE_IP
+    User REMOTE_USER
+    StrictHostKeyChecking yes
