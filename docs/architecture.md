@@ -27,3 +27,7 @@ providers. Test a search in each client separately.
 For recovery restore private files and volumes before starting the services.
 See [operations](operations.md) for backups. The [campaign recovery guide](recovery.md)
 covers benchmark work only.
+
+The laptop also runs [Context7 and Playwright](clients.md#optional-opencode-v2-development-tools)
+as local MCP processes. Context7 contacts a hosted documentation service.
+Playwright launches an isolated headless browser on the laptop.

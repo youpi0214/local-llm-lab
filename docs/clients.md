@@ -55,3 +55,34 @@ systemctl --user restart basalt-local-ui
 ```
 
 The Quadlet's install section handles startup at login or with lingering. WebUI stores the account, settings, chats and uploads in `basalt-local-ui-data`. Existing database settings can override environment defaults. If the origin changes, regenerate settings with the new origin, adjust the saved WebUI URL if needed and restart the service.
+
+## Optional OpenCode v2 development tools
+
+On the laptop, install Node.js 22 or later, npm, uv and Chromium or Chrome.
+Start from an existing JSON configuration at ~/.config/opencode/opencode.json.
+The installer uses the global OpenCode v2 MCP configuration. Run from the checkout.
+
+```sh
+uv run --script scripts/setup-tools.py --register
+```
+
+Omit `--register` to install and test without changing OpenCode. The installer
+pins Context7 MCP 4.9.15 and Playwright MCP 0.0.88 under
+~/.local/share/basalt-tools, resolves React documentation, then opens
+https://example.com/ in a sandboxed headless browser with an in-memory profile.
+The smoke tests require outbound network access. Registration saves the first
+configuration backup as ~/.config/opencode/opencode.json.before-tools and
+reloads OpenCode. Verify all expected servers with `opencode mcp list`.
+
+Context7 sends library names and documentation queries to its hosted service.
+Use public documentation questions and exclude secrets or private source.
+Anonymous access can be rate limited. Playwright has network access from the
+laptop. Its isolated profile keeps personal browser cookies separate. Review
+browser actions before authorizing sensitive work.
+
+Try asking OpenCode to use Context7 to check React useState examples, or
+Playwright to inspect a local development page. For upgrades, review package
+versions in scripts/setup-tools.py and rerun the tests. To remove the tools,
+delete only context7 and playwright under mcp.servers in the global config
+and run `opencode reload`. Keep the searxng entry. Restore the entire backup
+only if no other settings have changed since installation.
