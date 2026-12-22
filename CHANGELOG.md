@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/youpi0214/local-llm-lab/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### Features
+
+* **runtime:** stage and migrate Basalt assets with rollback support ([#10](https://github.com/youpi0214/local-llm-lab/issues/10)) ([fecb89d](https://github.com/youpi0214/local-llm-lab/commit/fecb89d2e00ce8506efd7f4c2fb9cc8e0d6b345e))
+
 ## [0.3.0](https://github.com/youpi0214/local-llm-lab/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
