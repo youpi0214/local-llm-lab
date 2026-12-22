@@ -16,6 +16,8 @@ For a read-only first look run `python3 -B -m lab discover` and `python3 -B -m l
 | Adopt a linked Basalt user service without restarting inference | [Preview, verify and roll back](docs/deployments.md#adopt-a-linked-basalt-service) |
 | Reuse a running installation and detect drift | [Deployment manager and support matrix](docs/deployments.md) |
 | Keep coding local with optional specialist advice | [OpenCode routing](modules/opencode/README.md) |
+| Evaluate coding results and specialist routing | [Offline controls and live exercises](docs/evaluations.md) |
+| Investigate a legacy server directory | [Read-only dependency audit](docs/runtime-separation.md) |
 | Add and verify a different hardware or model profile | [Contributing](CONTRIBUTING.md) |
 
 ## Reference deployment
