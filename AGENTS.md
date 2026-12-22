@@ -28,6 +28,12 @@ Respect existing configurations, repository restrictions and credentials. Keep p
 
 For a running Basalt or OpenCode installation, follow [the deployment manager](docs/deployments.md). Start with read-only checks. Report configuration drift before applying any update. The local routing module starts with consultations off for new users. Do not enable external advice without an explicit choice. Use [the contribution checklist](CONTRIBUTING.md) for changes to the toolkit.
 
+## Before selecting an adapter
+
+Use `python3 -B -m lab adapters` to inspect local code bindings. A registered
+adapter does not establish hardware compatibility or service health. Follow the
+[adapter guide](docs/adapters.md) for new profiles. Keep executable code out of catalogs.
+
 ## Before a new benchmark
 
 Read [benchmark modes](docs/benchmark-modes.md). Ask which decision needs evidence.

@@ -9,6 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from .adapters import builtin_registry
 from .deploy import Client, checked_json
 from .fixtures import CASES, Exercise
 
@@ -186,24 +187,7 @@ def request(case: Exercise, hybrid: bool) -> tuple[str, dict]:
         if not hybrid:
             (Path(folder) / ".opencode-local-only").touch()
 
-        result = subprocess.run(
-            [
-                "opencode",
-                "--standalone",
-                "run",
-                "--archived",
-                "--format",
-                "json",
-                "--title",
-                "Synthetic coding evaluation",
-                prompt,
-            ],
-            cwd=folder,
-            timeout=240,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        transcript = builtin_registry().client("opencode").run(prompt, Path(folder))
 
     with log.open("rb") as handle:
         handle.seek(offset)
@@ -212,13 +196,13 @@ def request(case: Exercise, hybrid: bool) -> tuple[str, dict]:
     session = next(
         (
             event["sessionID"]
-            for event in map(json.loads, result.stdout.splitlines())
+            for event in map(json.loads, transcript.splitlines())
             if event.get("sessionID")
         ),
         "",
     )
 
-    return extract(result.stdout), routing(events, session)
+    return extract(transcript), routing(events, session)
 
 
 def evaluate(name: str, mode: str) -> dict:

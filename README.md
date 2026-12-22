@@ -62,6 +62,10 @@ Other models may still fit. [See how recommendations work](docs/recommendations.
 | Simulated hardware | Low VRAM, AMD, Apple silicon, CPU-only and reference fixtures | Planner decisions only |
 | Mocked discovery | Windows and macOS | Discovery logic only |
 
+To see which profiles have runnable adapters, use `python3 -B -m lab adapters`.
+This checks the installed code without contacting a provider.
+[Try a model and engine in memory](docs/adapters.md#copyable-demo).
+
 ## How it works
 
 ```mermaid
@@ -89,6 +93,14 @@ python3 -B orchestrator/campaign.py preview
 long-context checks. **Skip** leaves the system alone. The larger modes need
 a reserved GPU. [Choose a mode and read your private reports](docs/benchmark-modes.md).
 
+### Read a sample report
+
+In this **simulated** comparison, the fastest setup returns the wrong patch.
+The report selects the fastest one that passes every check.
+[View the Markdown report](examples/reports/standard.md) or open
+[the HTML charts](examples/reports/standard.html) locally after cloning.
+Both examples use fictional data. [Reproduce the demo](docs/benchmark-modes.md#offline-report-demo).
+
 ## Find your starting point
 
 | You are | Go to |
@@ -103,6 +115,7 @@ a reserved GPU. [Choose a mode and read your private reports](docs/benchmark-mod
 | Keeping coding local with optional advice | [OpenCode routing](modules/opencode/README.md) |
 | Evaluating results and routing | [Offline controls and live exercises](docs/evaluations.md) |
 | Migrating an adopted runtime | [Audit, stage, activate and recover](docs/runtime-separation.md) |
+| Connecting another model or engine | [Adapter API v1](docs/adapters.md) |
 | Adding hardware or model profiles | [Contributing](CONTRIBUTING.md) |
 
 ## Reference deployment
@@ -115,6 +128,10 @@ a browser. The [architecture guide](docs/architecture.md) shows the network layo
 | Uncached input per request | 232,000 tokens |
 | Time to first token with the model loaded | 12.9–13.0 seconds |
 | Generation speed | 316–386 tokens per second |
+
+The earlier screening run compared four settings on one shorter task.
+
+![Historical Basalt screen. NVFP4 and DFlash 2 reached 346.03 tokens per second and 6.78 seconds to first token.](docs/assets/basalt-screen.svg)
 
 These measurements describe one system. See the [full comparison](benchmarks/README.md)
 for test conditions and failures.
