@@ -6,13 +6,13 @@ Separate logical steps inside functions with a blank line. Keep related statemen
 
 Before changing the toolkit, read the [engineering standards](docs/standards/engineering.md), [Git conventions](docs/standards/git.md) and [contribution checks](CONTRIBUTING.md). Apply them to the current change. Preserve unrelated work and keep broad refactoring separate. State what you tested and which checks remain unverified. Commit only when authorized. A commit request does not authorize a push or release.
 
-Use the owner's goal to choose the path below. The benchmark prompt is a historical work order. Only run a campaign when requested. The [reference hardware](README.md#reference-hardware) describes the original test system.
+Use the owner's goal to choose the path below. The benchmark prompt is a historical work order. Only run a campaign when requested. The [reference hardware](docs/reference-deployment.md#reference-hardware) describes the original test system.
 
 For coding evaluations, start with [offline controls](docs/evaluations.md). Distinguish validation results from consultation outcomes. Run live cases only within the owner's authorized scope. Keep client metrics outside Git. Use the [dependency inventory](docs/runtime-separation.md) before planning any runtime move. A clean scan cannot establish that deletion is safe. For an adopted Basalt service, follow the [runtime staging and recovery guide](docs/runtime-separation.md#stage-the-runtime). Stage only after reviewing the asset trees. Require an explicit maintenance window before activation or rollback. Preserve the original workspace and private recovery state.
 
 ## Keep reference material separate
 
-- Treat `archive/reference-experiment/` and the README performance tables as historical examples only. Never import them as a plan, current hardware, model choices, benchmark evidence or recovery checkpoints.
+- Treat `archive/reference-experiment/` and the reference deployment performance tables as historical examples only. Never import them as a plan, current hardware, model choices, benchmark evidence or recovery checkpoints.
 - The public `templates/` directory contains blank forms. Edit only the private working copies. Do not write observations to the checkout.
 - When the original prompt mentions `~/ai-server/`, use `~/.local/state/ai-campaign/` for this repository's experiment files. Leave unrelated installations and prior workspaces untouched.
 
@@ -36,7 +36,7 @@ For a running Basalt or OpenCode installation, follow [the deployment manager](d
 
 ## Temperature choice for both paths
 
-Before deployment, check for an existing preference. If the owner has not chosen, offer the [temperature options](README.md#choose-your-temperature) and ask whether they want a recommendation. If so, ask about typical tasks and how much variation they want on retries. Check the model author’s guidance for the selected reasoning mode, explain the trade-off and let the owner choose. Preserve an existing setting unless asked to change it.
+Before deployment, check for an existing preference. If the owner has not chosen, offer the [temperature options](docs/reference-deployment.md#choose-your-temperature) and ask whether they want a recommendation. If so, ask about typical tasks and how much variation they want on retries. Check the model author’s guidance for the selected reasoning mode, explain the trade-off and let the owner choose. Preserve an existing setting unless asked to change it.
 
 - **Reproduction** — Explain that the original profile uses `0`. Apply a custom choice through the local sampling file. Verify the effective default with `python3 scripts/check.py` and check for client overrides.
 - **Experiment** — Ask about workload before planning. Keep scored replay runs at `0`. If comparing temperatures, record separate task results and the deployment choice in the private `DECISIONS.md`. On deployment, apply and verify the chosen value as above.

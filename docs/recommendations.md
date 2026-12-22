@@ -137,6 +137,6 @@ on GPU 0, an AVX2-capable CPU and an NVIDIA GPU with compute capability 12.0. Ea
 sample comparison reports a `fits`, `exceeds` or `unknown` verdict with separate
 RAM and VRAM headroom; when no historical peak covers the requested input, the
 entry moves to inspection instead of ranking. For the hardware behind the archived
-measurements, see [reference hardware](../README.md#reference-hardware); for what
+measurements, see [reference hardware](reference-deployment.md#reference-hardware); for what
 to do after a recommendation, see [deployments](deployments.md) and
 [operations](operations.md).
