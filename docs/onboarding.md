@@ -20,6 +20,8 @@ without inspecting yours. Expect `review-constraints`. The example has too
 little dedicated GPU memory for the bundled profile. The agent should
 explain why and offer a trusted remote endpoint or a reviewed alternative.
 
+For optional editor, search and repository integrations, follow the [agent tool planner](agent-tools.md). Start offline and review existing tools before adding services.
+
 ### Choose one path
 
 - **Use a working server from another computer.** Run
