@@ -1,0 +1,17 @@
+{
+  "os": "Linux",
+  "arch": "x86_64",
+  "ram_mib": 32768,
+  "free_disk_mib": 131072,
+  "cpu_threads": 16,
+  "avx2": true,
+  "gpus": [
+    {
+      "vendor": "NVIDIA",
+      "name": "Synthetic low-VRAM GPU",
+      "vram_mib": 8192,
+      "compute_cap": "12.0"
+    }
+  ],
+  "tools": ["python3", "git"]
+}

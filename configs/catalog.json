@@ -5,8 +5,22 @@
       "id": "basalt/qwen4",
       "engine": "basalt",
       "status": "reference",
-      "roles": ["coding", "chat"],
+      "roles": ["coding", "chat", "agent"],
       "context": 262144,
+      "samples": [
+        {
+          "tokens": 128000,
+          "ram_mib": 27186,
+          "vram_mib": 15174,
+          "source": "Historical Basalt kv4 case 0, system-wide peaks, 128000 input tokens"
+        },
+        {
+          "tokens": 232000,
+          "ram_mib": 27777,
+          "vram_mib": 15269,
+          "source": "Historical Basalt kv4 cases 1 and 2, maximum system-wide peaks, 232000 input tokens"
+        }
+      ],
       "requirements": {
         "os": ["Linux"],
         "arch": ["x86_64", "amd64"],

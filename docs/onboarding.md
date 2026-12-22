@@ -14,9 +14,14 @@ Ask what the person wants to run, how much context they need, what already works
 | `python3 -B -m lab plan --profile single` | Editor and inference on the same machine |
 | `python3 -B -m lab plan --profile server` | Dedicated inference host |
 | `python3 -B -m lab plan --profile client` | Use an existing inference endpoint without downloading weights |
+| `python3 -B -m lab recommend --profile server --role agent --context 32000` | Rank eligible profiles for a coding agent and show memory margins |
 | `python3 -B -m lab catalog` | Inspect known model profiles without probing hardware |
 
 On Windows use `py -3` in place of `python3`. For two machines run server discovery on the server and client discovery on the workstation. Nothing here starts a service, contacts a provider, sends telemetry or writes an inventory. The commands use local system utilities on the current PATH. Hardware and software details may still identify a system.
+
+## Turn goals into a shortlist
+
+Ask how much input the user needs, including tool results, and whether memory or a longer context matters more. Use the [recommendation guide](recommendations.md) to compare models. Discuss what the host can support, where a smaller input could help and which checks remain. An empty shortlist means the catalog lacks a confirmed match for this request. Preserve existing services while investigating alternatives.
 
 ## Read the result
 

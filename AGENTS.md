@@ -18,6 +18,8 @@ For coding evaluations, start with [offline controls](docs/evaluations.md). Dist
 
 ## Guided setup and existing deployments
 
+For a [hardware recommendation](docs/recommendations.md), agree on machine role, workload, input tokens and priority. Run `python3 -B -m lab recommend` with those choices on the inference host. Explain the shortlist and exclusions. Treat historical memory comparisons as estimates. Label simulated results explicitly. When the catalog has no match, discuss smaller workloads or another reviewed profile before recommending an installation.
+
 For a running Basalt server, verify the private profile with `python3 -B -m lab.deploy server`. If the owner wants service management, follow [linked service adoption](docs/deployments.md#adopt-a-linked-basalt-service). Run preview first. Explain which links will change, what stays in the original directory and how to roll back. Confirm authorization before adoption. Preserve the original runtime and settings. Stop on drift. Never run the fresh installer over a working deployment.
 
 For a new user, follow [guided setup](docs/onboarding.md) first. Ask about workloads, preferred level of guidance, machine roles, privacy and budget. Discover before recommending software. Run the matching plan on each host, state the evidence and uncertainties, and agree on a reversible scope. A client can reuse an endpoint without installing inference locally. Offer a manual path for unknown hardware and never silently substitute a cloud service.
