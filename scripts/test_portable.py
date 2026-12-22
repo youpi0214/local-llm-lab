@@ -16,11 +16,13 @@ SUITES = (
     "deployment",
     "discovery",
     "doctor",
+    "lifecycle",
     "planner",
     "portable",
     "public_examples",
     "recommend",
     "recommend_cli",
+    "release_notes",
     "start",
     "update",
 )

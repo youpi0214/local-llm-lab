@@ -80,12 +80,15 @@ def checked_json(path: Path) -> dict:
 class Client:
     """Manage one OpenCode installation under the supplied home directory."""
 
-    def __init__(self, home: Path) -> None:
+    def __init__(self, home: Path, *, release: Path | None = None) -> None:
         """Validate managed paths before any writes."""
 
         self.home = home
+        self.release = release
+        self.module = release / "modules/opencode" if release else MODULE
         self.state = home / ".local/state/local-llm-lab/opencode"
         self.manifest = self.state / "current.json"
+        self.pending = self.state / "pending.json"
         self.cfg = home / ".config/opencode"
         self.plugin = self.cfg / "plugins/hybrid"
         self.paths = {name: self.plugin / name for name in FILES}
@@ -95,7 +98,7 @@ class Client:
             config=self.cfg / "opencode.json",
         )
 
-        for path in [self.state, *self.paths.values()]:
+        for path in [self.state, self.manifest, self.pending, *self.paths.values()]:
             if path.is_symlink() or not path.resolve().is_relative_to(home.resolve()):
                 raise ValueError("Review symlinked destinations manually")
 
@@ -153,7 +156,7 @@ class Client:
 
     def _policy(self, primary: dict) -> dict:
         settings = self.paths["policy"]
-        policy = checked_json(settings if settings.exists() else MODULE / "policy.json")
+        policy = checked_json(settings if settings.exists() else self.module / "policy.json")
 
         if (
             policy.get("mode") not in ("local", "manual", "auto")
@@ -173,7 +176,7 @@ class Client:
             plugins.append(self.plugin.as_uri())
 
         prompt = main.get("system", "")
-        instructions = (MODULE / "instructions.md").read_text(encoding="utf-8").strip()
+        instructions = (self.module / "instructions.md").read_text(encoding="utf-8").strip()
 
         if previous and prompt.endswith(previous["instructions"]):
             prompt = prompt.removesuffix(previous["instructions"])
@@ -195,9 +198,11 @@ class Client:
         self._verify_installation(previous, adopt)
         policy = self._policy(primary)
         instructions = self._register_plugin(config, previous, adopt)
-        wanted = {name: (MODULE / "plugin" / name).read_bytes() for name in FILES}
+        wanted = {name: (self.module / "plugin" / name).read_bytes() for name in FILES}
         wanted.update(
-            cli=(MODULE / "oc-hybrid").read_bytes(), policy=encoded(policy), config=encoded(config)
+            cli=(self.module / "oc-hybrid").read_bytes(),
+            policy=encoded(policy),
+            config=encoded(config),
         )
 
         return wanted, instructions
@@ -271,8 +276,16 @@ class Client:
     def deploy(self, apply: bool = False, adopt: bool = False, *, update: bool = False) -> None:
         """Preview changes or apply them with rollback on failure."""
 
+        if self.pending.exists():
+            raise ValueError(
+                "Unfinished transaction. Close all installers and run lab.update recover."
+            )
+
         previous = self.current()
         version = checkout_version()
+        if self.release:
+            version = (self.release / "version.txt").read_text(encoding="ascii").strip()
+            version_key(version)
         installed = previous.get("version") if previous else None
 
         if installed is not None and version_key(installed) > version_key(version):
@@ -302,19 +315,88 @@ class Client:
         operation = "update" if update else "install"
         record = self._backup(before, after, instructions, version, operation)
 
-        try:
-            for key in changes:
-                atomic(self.paths[key], wanted[key], 0o700 if key == "cli" else 0o600)
-
-            atomic(self.manifest, encoded(record))
-        except BaseException:
-            self.restore(record)
-            raise
+        self._commit(record, changes, wanted)
 
         print("Installed. Run opencode reload when idle.")
 
+    def _commit(self, record: dict, changes: list[str], wanted: dict[str, bytes]) -> None:
+        """Journal before replacing files and restore if validation fails."""
+
+        with self.pending.open("xb") as handle:
+            handle.write(encoded(record))
+            handle.flush()
+            os.fsync(handle.fileno())
+
+        try:
+            if (
+                digest(self.manifest) != record["previous_hash"]
+                or self.hashes() != record["before"]
+            ):
+                raise ValueError("Deployment changed before update")
+
+            for key in changes:
+                if digest(self.paths[key]) != record["before"][key]:
+                    raise ValueError("File changed during deployment")
+
+                atomic(self.paths[key], wanted[key], 0o700 if key == "cli" else 0o600)
+
+            atomic(self.manifest, encoded(record))
+            self._validate(record)
+        except BaseException:
+            self.recover()
+            raise
+
+        self.pending.unlink()
+
+    def _validate(self, record: dict) -> None:
+        """Verify exact bytes, configuration and local policy after installation."""
+
+        if self.current() != record or self.drift(record):
+            raise ValueError("Installed files failed verification")
+
+        config = checked_json(self.paths["config"])
+        policy = checked_json(self.paths["policy"])
+        if self.plugin.as_uri() not in config["plugins"] or policy["primary"] != self._primary(
+            config
+        ):
+            raise ValueError("Installed client registration failed verification")
+
+        compile(self.paths["cli"].read_bytes(), "oc-hybrid", "exec")
+
+    def recover(self) -> None:
+        """Restore a stopped transaction only while every file has a known hash."""
+
+        if not self.pending.exists():
+            print("No interrupted deployment.")
+            return
+
+        if (self.home / ".local/state/oc-hybrid/running").exists():
+            raise ValueError("Wait for the active consultation")
+
+        record = checked_json(self.pending)
+        backup = record["backup"]
+        if not isinstance(backup, str) or not backup.isdecimal():
+            raise ValueError("Invalid recovery directory")
+
+        if checked_json(self.state / backup / "transaction.json") != record:
+            raise ValueError("Recovery journal mismatch")
+
+        if digest(self.manifest) != record["previous_hash"] and self.current() != record:
+            raise ValueError("Deployment record changed. Review manually.")
+
+        for key, actual in self.hashes().items():
+            if actual not in (record["before"][key], record["after"][key]):
+                raise ValueError("User changes detected. Preserve the backup and review manually.")
+
+        self.restore(record)
+        self.pending.unlink()
+        print("Restored the previous deployment.")
+
     def check(self, rollback: bool = False) -> None:
         """Check for drift before previewing an update or restoring a backup."""
+
+        if self.pending.exists():
+            raise ValueError("Close all installers and run lab.update recover first.")
 
         record = self.current()
 
@@ -334,6 +416,12 @@ class Client:
             print("Restored. Run opencode reload when idle.")
         else:
             print("Managed files match deployment.")
+            version = record.get("version")
+            if version and version_key(version) > version_key(checkout_version()):
+                self._validate(record)
+                print("Managed client is newer than this checkout. Skipping downgrade preview.")
+                return
+
             self.deploy()
 
 
@@ -406,7 +494,14 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except (KeyError, TypeError, AttributeError, OSError, subprocess.SubprocessError) as exc:
+    except (
+        KeyError,
+        TypeError,
+        AttributeError,
+        OSError,
+        SyntaxError,
+        subprocess.SubprocessError,
+    ) as exc:
         sys.exit(f"Check prerequisites and private configuration ({type(exc).__name__})")
     except ValueError as exc:
         sys.exit(str(exc))

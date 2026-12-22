@@ -40,6 +40,9 @@ changing settings, starting services or running benchmarks.
 
 Already installed? Follow the [release update guide](docs/updates.md) to
 compare versions and preview changes while keeping your current setup.
+From v0.10.0, `python3 -B -m lab.update review` checks the latest release
+on GitHub. You can stage a separate toolkit folder or upgrade a compatible
+managed OpenCode client. Automatic patch installation is opt-in.
 
 ### Try it without a GPU
 

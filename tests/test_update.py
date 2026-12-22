@@ -113,10 +113,53 @@ class ClientUpdates(unittest.TestCase):
         self.assertEqual(record, self.client.current())
         self.assertEqual(record["after"], self.client.hashes())
 
+    def test_validation_failure_restores_prior_state(self) -> None:
+        self.install()
+        before = self.client.hashes(), self.client.manifest.read_bytes()
+
+        with patch.object(self.client, "_validate", side_effect=ValueError("failed verification")):
+            with self.assertRaisesRegex(ValueError, "verification"):
+                update.run(self.client, "apply")
+
+        self.assertEqual(before, (self.client.hashes(), self.client.manifest.read_bytes()))
+        self.assertFalse(self.client.pending.exists())
+
+    def test_resume_interrupted_install_preserves_unknown_edits(self) -> None:
+        self.install()
+        original = self.client.paths["cli"]
+        original.write_bytes(b"# previous release")
+        record = self.client.current()
+        record["after"] = self.client.hashes()
+        self.client.manifest.write_bytes(deploy.encoded(record))
+
+        with (
+            patch.object(self.client, "_validate", side_effect=KeyboardInterrupt),
+            patch.object(self.client, "recover", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            update.run(self.client, "apply")
+
+        self.assertTrue(self.client.pending.exists())
+        restarted = deploy.Client(self.client.home)
+        with self.assertRaisesRegex(ValueError, "Unfinished"):
+            update.run(restarted, "apply")
+
+        installed = original.read_bytes()
+        original.write_bytes(b"user edit")
+        with self.assertRaisesRegex(ValueError, "User changes"):
+            update.run(restarted, "recover")
+        self.assertEqual(original.read_bytes(), b"user edit")
+
+        original.write_bytes(installed)
+        update.run(restarted, "recover")
+        update.run(restarted, "recover")
+        self.assertEqual(record, restarted.current())
+        self.assertEqual(record["after"], restarted.hashes())
+
     def test_stable_tags_are_sorted_numerically(self) -> None:
         with patch.object(update.subprocess, "run") as git:
             git.return_value.stdout = "".join(
-                f"abc\trefs/tags/v{tag}\n" for tag in ("0.10.0", "0.9.0", "1.0.0-rc1", "bad")
+                f"{'a' * 40}\trefs/tags/v{tag}\n" for tag in ("0.10.0", "0.9.0", "1.0.0-rc1", "bad")
             )
             self.assertEqual(update.latest_tag(), "0.10.0")
 
