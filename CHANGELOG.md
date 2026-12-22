@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/youpi0214/local-llm-lab/compare/v0.12.0...v0.13.0) (2026-12-22)
+
+
+### Features
+
+* **tooling:** discover agent capabilities and suggest workload profiles ([#29](https://github.com/youpi0214/local-llm-lab/issues/29)) ([ca4acd8](https://github.com/youpi0214/local-llm-lab/commit/ca4acd883bc5bfe4f5495a6d4bc4a49f68d5eda0))
+
 ## [0.12.0](https://github.com/youpi0214/local-llm-lab/compare/v0.11.0...v0.12.0) (2026-12-22)
 
 
