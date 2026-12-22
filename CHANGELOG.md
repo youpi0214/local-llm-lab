@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/youpi0214/local-llm-lab/compare/v0.11.0...v0.12.0) (2026-12-22)
+
+
+### Features
+
+* **benchmarks:** compare shortlisted local models and rank measured results ([#27](https://github.com/youpi0214/local-llm-lab/issues/27)) ([3eabc2f](https://github.com/youpi0214/local-llm-lab/commit/3eabc2fcc9dd0383556be27e48798f82d011dd2a))
+
 ## [0.11.0](https://github.com/youpi0214/local-llm-lab/compare/v0.10.0...v0.11.0) (2026-12-22)
 
 
