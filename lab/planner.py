@@ -77,9 +77,12 @@ def _validate_samples(samples: list, window: int) -> None:
 def catalog(path: Path | str = CATALOG) -> list[dict]:
     """Load a model catalog and reject invalid metadata or hardware rules."""
 
-    data = json.loads(Path(path).read_text())
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
-    if data.get("schema") != 1 or not isinstance(data.get("models"), list):
+    if not isinstance(data, dict) or type(data.get("schema")) is not int:
+        raise ValueError("Expected a catalog object with an integer schema")
+
+    if data["schema"] != 1 or not isinstance(data.get("models"), list):
         raise ValueError("Expected schema 1 and a models array")
 
     seen = set()
