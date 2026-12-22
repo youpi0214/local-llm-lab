@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SUITES = (
     "deployment",
     "discovery",
+    "discovery_selection",
     "doctor",
+    "inventory",
     "lifecycle",
     "planner",
     "portable",
