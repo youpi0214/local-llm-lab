@@ -22,7 +22,9 @@ SUITES = (
     "public_examples",
     "recommend",
     "recommend_cli",
+    "ranking",
     "release_notes",
+    "selection",
     "start",
     "update",
 )

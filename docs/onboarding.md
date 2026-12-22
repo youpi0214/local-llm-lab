@@ -74,6 +74,10 @@ On Windows use `py -3` in place of `python3`. For two machines run server discov
 
 ## Turn goals into a shortlist
 
+Run `python3 -B -m lab.choose` to discuss workload priorities before
+[comparing engines, models and quantizations](selection.md). Compare on the
+inference host. A client-only machine can skip this step.
+
 Ask how much input the user needs, including tool results, and whether memory or a longer context matters more. Use the [recommendation guide](recommendations.md) to compare models. Discuss what the host can support, where a smaller input could help and which checks remain. An empty shortlist means the catalog lacks a confirmed match for this request. Preserve existing services while investigating alternatives.
 
 ## Read the result
