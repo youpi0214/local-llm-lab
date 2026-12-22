@@ -261,6 +261,18 @@ class Server:
             self.transition(record, action == "rollback")
 
 
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["preview", "status", "adopt", "rollback"])
+    parser.add_argument(
+        "--profile", type=Path, default=Path.home() / ".config/local-llm-lab/server.json"
+    )
+
+    return parser
+
+
 def main() -> None:
     """Run one operation against the private server profile."""
 
@@ -269,11 +281,7 @@ def main() -> None:
             "Server management needs Linux. Run this on the inference host or use python -m lab doctor."
         )
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["preview", "status", "adopt", "rollback"])
-    parser.add_argument(
-        "--profile", type=Path, default=Path.home() / ".config/local-llm-lab/server.json"
-    )
+    parser = build_parser()
     args = parser.parse_args()
     os.umask(0o077)
 

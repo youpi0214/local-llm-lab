@@ -10,8 +10,8 @@ from .planner import CATALOG, catalog, plan
 from .recommend import OUTPUT_RESERVE_TOKENS, PRIORITIES, ROLES, load_simulated_host, recommend
 
 
-def main() -> None:
-    """Print a read-only report for the chosen action."""
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -38,6 +38,14 @@ def main() -> None:
     parser.add_argument(
         "--export", action="store_true", help="Print a coarse doctor summary for manual review."
     )
+
+    return parser
+
+
+def main() -> None:
+    """Print a read-only report for the chosen action."""
+
+    parser = build_parser()
     args = parser.parse_args()
 
     if args.export and args.action != "doctor":

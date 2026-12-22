@@ -238,12 +238,20 @@ def evaluate(name: str, mode: str) -> dict:
     return dict(report, **trace, result=result, seconds=round(time.monotonic() - started, 2))
 
 
-def main() -> None:
-    """Print one JSON record per exercise without storing answers."""
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=["offline", "local", "hybrid"], default="offline")
     parser.add_argument("--case", choices=list(CASES))
+
+    return parser
+
+
+def main() -> None:
+    """Print one JSON record per exercise without storing answers."""
+
+    parser = build_parser()
     args = parser.parse_args()
 
     if sys.platform != "linux":

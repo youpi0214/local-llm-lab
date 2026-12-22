@@ -74,8 +74,8 @@ def guide(report: dict, existing: bool) -> dict:
     }
 
 
-def main() -> None:
-    """Without arguments print only questions for the user and their agent."""
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=["client", "server", "single"])
@@ -88,6 +88,14 @@ def main() -> None:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--simulate", type=Path)
     source.add_argument("--inspect", action="store_true", help="Run local hardware discovery")
+
+    return parser
+
+
+def main() -> None:
+    """Without arguments print only questions for the user and their agent."""
+
+    parser = build_parser()
     args = parser.parse_args()
 
     if not args.profile:

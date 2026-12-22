@@ -12,11 +12,19 @@ Start with the smallest useful change. A discovery parser can be tested without 
 4. Run the checks below from the repository root. They do not need a GPU or a subscription.
 
 ```sh
+python3 -B scripts/check_docs.py
 python3 -m unittest discover -s tests -v
 python3 benchmarks/replay.py 0 --dry-run
 (cd modules/opencode && node test.mjs)
 git diff --check
 ```
+
+The offline documentation check reads tracked Markdown in a Git checkout.
+Use relative inline links, ATX headings and single-line lab invocations in
+inline code or fenced examples. It checks parser syntax without executing
+examples. External URLs, shell behavior, runtime prerequisites and the
+meaning of each example still need review. Give images useful alt text and
+describe visual results in prose or a table.
 
 ## Optional benchmark evidence
 

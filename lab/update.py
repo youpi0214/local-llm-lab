@@ -78,11 +78,19 @@ def run(client: Client, action: str) -> None:
     client.deploy(apply=action == "apply", update=True)
 
 
-def main() -> None:
-    """Require an explicit action, including for the public network check."""
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["check", "preview", "apply", "rollback"])
+
+    return parser
+
+
+def main() -> None:
+    """Require an explicit action, including for the public network check."""
+
+    parser = build_parser()
     args = parser.parse_args()
     os.umask(0o077)
 

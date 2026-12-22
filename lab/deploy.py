@@ -367,8 +367,8 @@ def verify_server(profile: Path) -> None:
     )
 
 
-def main() -> None:
-    """Dispatch a deployment or verification command."""
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["preview", "install", "status", "rollback", "server"])
@@ -376,6 +376,14 @@ def main() -> None:
     parser.add_argument(
         "--profile", type=Path, default=Path.home() / ".config/local-llm-lab/server.json"
     )
+
+    return parser
+
+
+def main() -> None:
+    """Dispatch a deployment or verification command."""
+
+    parser = build_parser()
     args = parser.parse_args()
     os.umask(0o077)
 
