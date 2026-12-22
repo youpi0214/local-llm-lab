@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/youpi0214/local-llm-lab/compare/v0.1.0...v0.2.0) (2026-12-22)
+
+
+### Features
+
+* **server:** adopt linked Basalt services with health checks and rollback ([#6](https://github.com/youpi0214/local-llm-lab/issues/6)) ([ef0fcb9](https://github.com/youpi0214/local-llm-lab/commit/ef0fcb973ab50158d5612f70e2e8dfe26e4076c5))
+
 ## 0.1.0 (2026-12-22)
 
 
