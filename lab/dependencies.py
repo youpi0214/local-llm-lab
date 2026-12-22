@@ -81,6 +81,18 @@ def audit(app: Server, root: Path, proc: Path = Path("/proc")) -> dict:
     return {"references": sorted(hits), "processes": active, "unreadable": skipped}
 
 
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument(
+        "--profile", type=Path, default=Path.home() / ".config/local-llm-lab/server.json"
+    )
+
+    return parser
+
+
 def main() -> None:
     """Run on the server after adoption."""
 
@@ -89,11 +101,7 @@ def main() -> None:
             "Server management needs Linux. Run this on the inference host or use python -m lab doctor."
         )
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
-    parser.add_argument(
-        "--profile", type=Path, default=Path.home() / ".config/local-llm-lab/server.json"
-    )
+    parser = build_parser()
     args = parser.parse_args()
 
     try:

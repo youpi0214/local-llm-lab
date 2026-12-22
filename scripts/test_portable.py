@@ -21,6 +21,8 @@ SUITES = (
     "public_examples",
     "recommend",
     "recommend_cli",
+    "start",
+    "update",
 )
 
 

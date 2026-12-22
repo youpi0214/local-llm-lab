@@ -224,13 +224,8 @@ class Migration:
             raise
 
 
-def main() -> None:
-    """Dispatch a read-only inspection or an explicitly requested transaction."""
-
-    if sys.platform != "linux":
-        sys.exit(
-            "Server management needs Linux. Run this on the inference host or use python -m lab doctor."
-        )
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["preview", "stage", "status", "activate", "rollback"])
@@ -241,6 +236,19 @@ def main() -> None:
     parser.add_argument("--copy", action="store_true", help="Allow full copies instead of reflinks")
     parser.add_argument("--deep", action="store_true", help="Rehash staged assets on status")
     parser.add_argument("--maintenance", action="store_true", help="Allow a service interruption")
+
+    return parser
+
+
+def main() -> None:
+    """Dispatch a read-only inspection or an explicitly requested transaction."""
+
+    if sys.platform != "linux":
+        sys.exit(
+            "Server management needs Linux. Run this on the inference host or use python -m lab doctor."
+        )
+
+    parser = build_parser()
     args = parser.parse_args()
     os.umask(0o077)
 

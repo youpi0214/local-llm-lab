@@ -18,6 +18,28 @@ FILES = ("index.ts", "provider.mjs", "router.mjs")
 MARKER = "Hybrid consultation."
 
 
+def version_key(version: str) -> tuple[int, ...]:
+    """Compare stable release numbers numerically."""
+
+    if not isinstance(version, str) or len(version.split(".")) != 3:
+        raise ValueError("Expected a stable major.minor.patch version")
+
+    for part in version.split("."):
+        if not re.fullmatch(r"0|[1-9][0-9]{0,8}", part):
+            raise ValueError("Invalid release number")
+
+    return tuple(map(int, version.split(".")))
+
+
+def checkout_version() -> str:
+    """Read the toolkit version bundled with this checkout."""
+
+    version = (ROOT / "version.txt").read_text(encoding="ascii").strip()
+    version_key(version)
+
+    return version
+
+
 def encoded(data: dict) -> bytes:
     """Serialize settings with stable indentation and a final newline."""
 
@@ -184,6 +206,11 @@ class Client:
         """Verify all backup hashes before restoring any files."""
 
         backup = self.state / record["backup"]
+        if (
+            "previous_hash" in record
+            and digest(backup / "previous.json") != record["previous_hash"]
+        ):
+            raise ValueError("Previous deployment record failed verification")
 
         for key in self.paths:
             if record["before"][key] and digest(backup / key) != record["before"][key]:
@@ -205,7 +232,9 @@ class Client:
         if self.plugin.exists() and not any(self.plugin.iterdir()):
             self.plugin.rmdir()
 
-    def _backup(self, before: dict, after: dict, instructions: str) -> dict:
+    def _backup(
+        self, before: dict, after: dict, instructions: str, version: str, operation: str
+    ) -> dict:
         backup = self.state / str(time.time_ns())
         backup.mkdir(parents=True, mode=0o700)
         modes = {}
@@ -219,8 +248,18 @@ class Client:
             shutil.copyfile(self.manifest, backup / "previous.json")
 
         record = dict(
-            before=before, after=after, modes=modes, backup=backup.name, instructions=instructions
+            before=before,
+            after=after,
+            modes=modes,
+            backup=backup.name,
+            instructions=instructions,
+            version=version,
+            operation=operation,
+            previous_hash=digest(self.manifest),
         )
+
+        if digest(backup / "previous.json") != record["previous_hash"]:
+            raise ValueError("Deployment record changed during backup")
 
         if self.hashes() != before:
             raise ValueError("Settings changed during backup")
@@ -229,26 +268,39 @@ class Client:
 
         return record
 
-    def deploy(self, apply: bool = False, adopt: bool = False) -> None:
+    def deploy(self, apply: bool = False, adopt: bool = False, *, update: bool = False) -> None:
         """Preview changes or apply them with rollback on failure."""
 
+        previous = self.current()
+        version = checkout_version()
+        installed = previous.get("version") if previous else None
+
+        if installed is not None and version_key(installed) > version_key(version):
+            raise ValueError("Refusing downgrade. Use a verified rollback.")
+
         before = self.hashes()
+        if update and (not previous or previous["after"] != before):
+            raise ValueError("Update requires an intact managed installation")
+
         wanted, instructions = self.desired(adopt)
         after = {key: hashlib.sha256(value).hexdigest() for key, value in wanted.items()}
         changes = [key for key in wanted if before[key] != after[key]]
         print("Changes", ", ".join(changes) or "none")
 
-        if not apply:
+        record_version = update and installed != version
+        if record_version and not changes:
+            print("Only the managed version record will change.")
+
+        if not apply or (
+            not changes and previous and not record_version and not self.drift(previous)
+        ):
             return
 
-        previous = self.current()
-
-        if not changes and previous and not self.drift(previous):
-            return
         if (self.home / ".local/state/oc-hybrid/running").exists():
             raise ValueError("Wait for the active consultation")
 
-        record = self._backup(before, after, instructions)
+        operation = "update" if update else "install"
+        record = self._backup(before, after, instructions, version, operation)
 
         try:
             for key in changes:
@@ -315,8 +367,8 @@ def verify_server(profile: Path) -> None:
     )
 
 
-def main() -> None:
-    """Dispatch a deployment or verification command."""
+def build_parser() -> argparse.ArgumentParser:
+    """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["preview", "install", "status", "rollback", "server"])
@@ -324,6 +376,14 @@ def main() -> None:
     parser.add_argument(
         "--profile", type=Path, default=Path.home() / ".config/local-llm-lab/server.json"
     )
+
+    return parser
+
+
+def main() -> None:
+    """Dispatch a deployment or verification command."""
+
+    parser = build_parser()
     args = parser.parse_args()
     os.umask(0o077)
 

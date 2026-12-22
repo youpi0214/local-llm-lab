@@ -30,6 +30,8 @@ The manager binds the selected primary to the policy, appends the module instruc
 
 ## Updates and rollback
 
+For a new toolkit release, follow the [managed update guide](updates.md) before changing a checkout. The commands below also cover initial installation recovery.
+
 Run status after changing the checkout. The first comparison checks the installed files against the last recorded deployment. The preview then shows changes a new install would make. A policy edit, including a CLI mode change, is reported as drift. Review it and run preview and install to keep it as the new baseline. Other file changes require manual reconciliation. The manager refuses to roll back over modified files. Reapplying unchanged content produces no new backup.
 
 ```sh
