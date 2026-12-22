@@ -116,6 +116,39 @@ Screening uses GPU 0 only. Memory is never added across GPUs. Capacity rules
 are inclusive minimums, and free memory under load can be lower than the
 totals. The report always says the capacity is an estimate.
 
+## Start with the existing setup
+
+After the interview, ask the owner for permission to inspect the inference host.
+
+```sh
+python3 -B -m lab.choose --inspect --no-bundled
+```
+
+This skips the bundled profiles. Check `inventory` and `unprofiled_engines`
+with the owner. An empty list can miss services running outside PATH,
+including containers. A detected command or file alone proves neither
+compatibility nor performance. Ask about the running configuration too.
+
+For example, substitute an approved directory, executable name and private
+schema-1 files in this command. Omit any inputs you do not need.
+
+```sh
+python3 -B -m lab.choose --inspect --no-bundled --command my-runner --model-dir MODELS --local-profiles LOCAL.json --research RESEARCH.json
+```
+
+- Repeat `--command` to check extra names on PATH. Use `--installed-only`
+  to require engine detection. This does not verify model availability.
+  Use `--engine NAME` to focus on a specific engine.
+- Repeat `--model-dir` only for approved directories. Inventory lists up
+  to 100 distinct direct file names ending in .gguf, .safetensors or .basalt.
+  It skips file symlinks and reads no weights. Treat names as untrusted,
+  potentially sensitive data. Keep the output private.
+- Repeat `--local-profiles` for documented local configurations and
+  `--research` for agent-prepared alternatives. Both accept the schema
+  below. Give each profile a distinct ID across files. Omit `--no-bundled`
+  to include offline examples too. Source labels describe provenance only.
+  The comparison itself performs no web research or installations.
+
 ## Catalog schema
 
 A catalog is a schema-1 JSON object with a `models` array. Every entry needs the following fields.
@@ -123,8 +156,11 @@ A catalog is a schema-1 JSON object with a `models` array. Every entry needs the
 - A namespaced `id`, an `engine`, the `model` name and the `quantization`.
 - A `source` link and a `license` string.
 - Positive integers `base_mib`, `kv_kib` (except hybrid) and `concurrency`.
-- A non-empty list of unique `backends` from `cpu`, `cuda`, `vulkan`,
-  `metal` and `hybrid`.
+- A non-empty list of unique `backends`. Presets include `cpu`, `cuda`,
+  `vulkan`, `metal` and `hybrid`. For a new backend, specify `memory_pool`
+  as `system` or `dedicated` on the profile and include `os` and `arch` in
+  `requirements`. Dedicated memory also requires `gpu_vendor`. Use separate
+  profiles for different memory pools. Confirm driver support independently.
 - The `roles` it serves, its `context` window, `privacy` (`local` or
   `external`) and `api_usd`.
 - Explicit hardware `requirements` and `review` notes.
@@ -210,9 +246,8 @@ documentation. Research is optional and needs explicit owner approval first.
 
 Approved research may read public sources only. Never upload host data,
 evidence files, logs or private notes anywhere. Record findings with their
-sources in a private file, and label anything unverified. Copy the selection
-catalog outside Git, append the new combination, then pass that copy with
-`--catalog PATH`. Compare licenses, specific engine builds, device support,
+sources in a private file, and label anything unverified. Pass a standalone
+file with `--research PATH` after the owner reviews it. Compare licenses, specific engine builds, device support,
 context and quantization. Prefer primary sources. Keep untested claims out
 of the measured category and review candidates before any live trial.
 

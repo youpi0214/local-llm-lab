@@ -60,7 +60,8 @@ Try `examples/hardware/reference.json` to see a candidate instead.
 ## What can my machine run?
 
 Use the [engine and model comparison](docs/selection.md) to explore
-Basalt, llama.cpp and MLX LM choices across CPU, GPU and unified memory.
+what you already run and alternatives suited to your workload. You can
+supply your own profiles and skip the bundled examples entirely.
 Start with an offline example.
 
 ```sh
