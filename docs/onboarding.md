@@ -4,6 +4,9 @@ Open this checkout in a coding agent. You can also run every discovery step your
 
 > Read AGENTS.md. Help me set up local AI for my work. Ask what I need, inspect this machine, explain my options and show me a reversible plan before changing anything.
 
+For a reproducible checkout, [start from a published tag](stable.md#first-ten-minutes).
+Try `python3 -B -m lab.rehearse` to see installation and rollback in disposable homes.
+
 ## First run
 
 A beginner can ask their agent to explain one question at a time. An
