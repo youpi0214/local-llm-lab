@@ -41,10 +41,12 @@ def gpu(fields):
 
 def budget():
     """Read current headroom in MiB separately from stable hardware identity."""
+
     memory = {}
 
     for line in Path("/proc/meminfo").read_text().splitlines():
         field, value = line.split(":", 1)
+
         if field in ("MemTotal", "MemAvailable"):
             memory[field] = int(value.split()[0]) // 1024
 
@@ -61,6 +63,7 @@ def cpu_profile():
 
     for line in first_cpu.splitlines():
         field, _, value = line.partition(":")
+
         if field.strip() in ("model name", "cpu cores", "siblings", "flags"):
             fields[field.strip()] = value.strip()
 
@@ -75,9 +78,7 @@ def snapshot(folder):
         "arch": platform.machine(),
         "cpu": cpu_profile(),
         "ram_mib": memory["MemTotal"],
-        "gpu": gpu(
-            "name,memory.total,compute_cap,pcie.link.gen.max,pcie.link.width.max"
-        ),
+        "gpu": gpu("name,memory.total,compute_cap,pcie.link.gen.max,pcie.link.width.max"),
     }
 
     environment = {

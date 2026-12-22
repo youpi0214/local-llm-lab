@@ -44,11 +44,9 @@ _KIB = 1024
 _MIB = 1024 * 1024
 
 
-# --------------------------------------------------------------------- helpers
-
-
 def _run(args: list[str]) -> str | None:
     """Run a read-only command with a bounded timeout; return stdout or None."""
+
     try:
         proc = subprocess.run(
             args,
@@ -58,10 +56,11 @@ def _run(args: list[str]) -> str | None:
             check=False,
         )
     except (OSError, UnicodeError, subprocess.SubprocessError):
-        # Missing binary, timeout, or any other spawn/exec failure -> unknown.
         return None
+
     if proc.returncode != 0 or not proc.stdout:
         return None
+
     return proc.stdout
 
 
@@ -89,26 +88,28 @@ def _available_tools(names: Sequence[str]) -> list[str]:
 
 def _home_free_mib() -> int | None:
     """Free space in MiB on the filesystem that holds the home directory."""
+
     try:
         return shutil.disk_usage(os.path.expanduser("~")).free // _MIB
     except (OSError, RuntimeError, KeyError):
         return None
 
 
-# ---------------------------------------------------------------------- Linux
-
-
 def _parse_meminfo_mib(text: str) -> int | None:
     """Total RAM in MiB parsed from /proc/meminfo (values are in kB)."""
+
     for line in text.splitlines():
         key, sep, rest = line.partition(":")
+
         if sep and key.strip() == "MemTotal":
             fields = rest.split()
+
             if fields:
                 try:
                     return int(fields[0]) // _KIB
                 except ValueError:
                     return None
+
     return None
 
 
@@ -118,21 +119,24 @@ def _parse_cpuinfo(text: str) -> tuple[int | None, bool | None]:
     ``None`` means unknown: e.g. architectures whose cpuinfo has no ``flags``
     line (ARM) must not be reported as lacking AVX2.
     """
+
     threads = 0
     avx2: bool | None = None
+
     for line in text.splitlines():
         key, sep, rest = line.partition(":")
+
         if not sep:
             continue
+
         key = key.strip().lower()
+
         if key == "processor":
             threads += 1
         elif key == "flags" and avx2 is None:
             avx2 = "avx2" in rest.split()
+
     return (threads or None), avx2
-
-
-# --------------------------------------------------------------------- NVIDIA
 
 
 def _nvidia_gpus() -> list[dict]:
@@ -142,6 +146,7 @@ def _nvidia_gpus() -> list[dict]:
     may be missing or the driver stack may be down. Serial numbers are
     deliberately not queried so no host identifiers leave the process.
     """
+
     out = _run(
         [
             "nvidia-smi",
@@ -149,20 +154,28 @@ def _nvidia_gpus() -> list[dict]:
             "--format=csv,noheader,nounits",
         ]
     )
+
     if not out:
         return []
+
     gpus: list[dict] = []
+
     for row in csv.reader(io.StringIO(out)):
         if len(row) < 3:
             continue
+
         name = row[0].strip()
+
         try:
             vram: int | None = int(row[1].strip())
         except ValueError:
             vram = None
+
         cap = row[2].strip()
+
         if cap in ("", "N/A", "[N/A]"):
             cap = None
+
         gpus.append(
             {
                 "vendor": "NVIDIA",
@@ -171,16 +184,20 @@ def _nvidia_gpus() -> list[dict]:
                 "compute_cap": cap,
             }
         )
+
     return gpus
 
 
 def _drm_gpus() -> list[dict]:
     """Probe PCI vendor codes without copying device paths or serials."""
+
     vendors = {"0x8086": "Intel", "0x1002": "AMD", "0x10de": "NVIDIA"}
     result = []
+
     for index in range(16):
         device = f"/sys/class/drm/card{index}/device/"
         vendor = vendors.get((_read_text(device + "vendor") or "").strip().lower())
+
         if vendor:
             raw = (_read_text(device + "mem_info_vram_total") or "").strip()
             result.append(
@@ -191,10 +208,8 @@ def _drm_gpus() -> list[dict]:
                     vram_mib=int(raw) // _MIB if raw.isdecimal() else None,
                 )
             )
+
     return result
-
-
-# --------------------------------------------------------------------- macOS
 
 
 def _sysctl(args: list[str]) -> str | None:
@@ -203,8 +218,10 @@ def _sysctl(args: list[str]) -> str | None:
 
 def _mac_ram_mib() -> int | None:
     out = _sysctl(["-n", "hw.memsize"])
+
     if not out:
         return None
+
     try:
         return int(out.strip()) // _MIB
     except ValueError:
@@ -216,17 +233,18 @@ def _mac_avx2() -> bool | None:
 
     A missing key means unknown (e.g. Apple Silicon), never False.
     """
+
     out = _sysctl(["-n", "machdep.cpu.leaf7_features"])
+
     if not out:
         return None
+
     return "AVX2" in out.split()
-
-
-# ------------------------------------------------------------------- Windows
 
 
 def _windows_ram_mib() -> int | None:
     """Total physical RAM via the Win32 API; None if unavailable."""
+
     try:
         import ctypes
 
@@ -245,14 +263,13 @@ def _windows_ram_mib() -> int | None:
 
         status = MEMORYSTATUSEX()
         status.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
             return int(status.ullTotalPhys) // _MIB
     except Exception:  # noqa: BLE001 - best effort; unknown is acceptable
         return None
+
     return None
-
-
-# ------------------------------------------------------------------- public API
 
 
 def discover(tools: Sequence[str] = DEFAULT_TOOLS) -> dict:
@@ -262,6 +279,7 @@ def discover(tools: Sequence[str] = DEFAULT_TOOLS) -> dict:
     ``avx2``, ``gpus``, ``tools``. ``None`` / empty values mean *unknown*,
     never confirmed absence of hardware.
     """
+
     os_name = _detect_os()
     info: dict = {
         "os": os_name,
@@ -276,9 +294,12 @@ def discover(tools: Sequence[str] = DEFAULT_TOOLS) -> dict:
 
     if os_name == "Linux":
         meminfo = _read_text("/proc/meminfo")
+
         if meminfo is not None:
             info["ram_mib"] = _parse_meminfo_mib(meminfo)
+
         cpuinfo = _read_text("/proc/cpuinfo")
+
         if cpuinfo is not None:
             info["cpu_threads"], info["avx2"] = _parse_cpuinfo(cpuinfo)
     elif os_name == "Darwin":
@@ -293,9 +314,12 @@ def discover(tools: Sequence[str] = DEFAULT_TOOLS) -> dict:
 
     info["free_disk_mib"] = _home_free_mib()
     info["gpus"] = _nvidia_gpus()
+
     if os_name == "Linux" and not info["gpus"]:
         info["gpus"] = _drm_gpus()
+
     info["tools"] = _available_tools(tools)
+
     return info
 
 

@@ -22,6 +22,7 @@ def validate_plan(plan):
 
     for job in plan["jobs"]:
         name = job["name"]
+
         if (
             not isinstance(name, str)
             or not name
@@ -46,6 +47,7 @@ def validate_plan(plan):
 
         for field in ("timeout", "stall"):
             seconds = job.get(field, 600)
+
             if not math.isfinite(seconds) or seconds <= 0:
                 raise ValueError(field)
 
@@ -57,6 +59,7 @@ def validate_plan(plan):
 
 def initialize(folder, source):
     plan_path = folder / "plan.json"
+
     if plan_path.exists():
         raise SystemExit("A campaign already exists. Resume it or archive it first.")
 
@@ -103,9 +106,8 @@ def status(folder):
 
     if (folder / "jobs.db").exists():
         db = open_database(folder)
-        for r in db.execute(
-            "SELECT name,substr(id,1,12),state,reason FROM jobs ORDER BY rowid"
-        ):
+
+        for r in db.execute("SELECT name,substr(id,1,12),state,reason FROM jobs ORDER BY rowid"):
             print(*r)
 
 
@@ -114,6 +116,7 @@ def retry_failed(folder, prefix):
         raise SystemExit("Supply a failed job ID prefix")
 
     db = open_database(folder)
+
     with db:
         jobs = db.execute(
             "SELECT id FROM jobs WHERE state IN ('failed','oom') AND substr(id,1,?)=?",
@@ -150,6 +153,7 @@ def parse_args():
     )
     parser.add_argument("value", nargs="?")
     parser.add_argument("--foreground", action="store_true")
+
     return parser.parse_args()
 
 
@@ -163,6 +167,7 @@ def run_exclusive(folder, options):
         if options.action == "prepare":
             prepare_notes(folder)
             print(folder)
+
             return
 
         if options.action == "init":
@@ -190,10 +195,12 @@ def main():
     if options.action in ("pause", "stop"):
         flag = "paused" if options.action == "pause" else "stop"
         atomic(folder / flag, "1")
+
         return
 
     if options.action == "report":
         print((folder / "report.md").read_text())
+
         return
 
     plan = load(plan_path)

@@ -21,6 +21,7 @@ def atomic(path, data):
     os.replace(file.name, path)
 
     fd = os.open(path.parent, os.O_DIRECTORY)
+
     try:
         os.fsync(fd)
     finally:
@@ -67,6 +68,7 @@ def open_database(folder):
     );
 
     """)
+
     return db
 
 
@@ -76,6 +78,7 @@ def valid_report(data):
 
     for metric in ("decode_tps", "elapsed_s"):
         value = data.get(metric)
+
         if value is not None and (
             type(value) not in (float, int) or not math.isfinite(value) or value < 0
         ):
@@ -93,20 +96,25 @@ def valid_report(data):
 
 def hash_artifacts(folder, files):
     results = {}
+
     for name in files:
         file = (folder / name).resolve()
+
         if (
             not file.is_relative_to(folder.resolve())
             or not file.is_file()
             or not file.stat().st_size
         ):
             raise ValueError("Missing or invalid job artifact")
+
         results[name] = filehash(file)
+
     return results
 
 
 def read_receipt(folder, key):
     document = load(folder / "receipt.json")
+
     if document["id"] != key or not valid_report(document["report"]):
         raise ValueError("Invalid receipt")
 
@@ -142,6 +150,7 @@ def reconcile(db, folder):
 
     for attempt in db.execute("SELECT * FROM attempts WHERE ended IS NULL").fetchall():
         key, number = attempt["id"], attempt["n"]
+
         try:
             document = read_receipt(folder / attempt["folder"], key)
         except (ValueError, TypeError, KeyError, OSError):
@@ -152,6 +161,7 @@ def reconcile(db, folder):
 
 def begin_attempt(db, key, number, relative_path):
     """Commit intent before launching a process that can change the machine."""
+
     with db:
         db.execute(
             "UPDATE jobs SET state='running', reason='started' WHERE id=?",
@@ -165,6 +175,7 @@ def begin_attempt(db, key, number, relative_path):
 
 def seal_result(folder: Path, key: str, files: list[str]) -> dict:
     report = load(folder / "output.json")
+
     if not valid_report(report):
         raise ValueError("invalid report")
 
@@ -177,6 +188,7 @@ def seal_result(folder: Path, key: str, files: list[str]) -> dict:
     }
 
     write(folder / "receipt.json", document)
+
     return document
 
 
@@ -188,10 +200,13 @@ def latest_attempt(db, key):
 
 def read_verified_result(db, folder, record):
     """Invalidate only the job whose recorded evidence is missing or corrupt."""
+
     try:
         document = read_receipt(folder, record["id"])
+
         if document["sha"] != record["sha"]:
             raise ValueError("changed evidence")
+
         return document
 
     except (OSError, KeyError, ValueError, TypeError):
@@ -200,4 +215,5 @@ def read_verified_result(db, folder, record):
                 "UPDATE jobs SET state='pending', reason='invalid checkpoint' WHERE id=?",
                 (record["id"],),
             )
+
         return None

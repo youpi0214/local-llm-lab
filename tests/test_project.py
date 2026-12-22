@@ -24,14 +24,18 @@ class ProjectTests(unittest.TestCase):
             setup.configure(model)
             key = (here / "api.key").read_text()
             setup.configure(model)
+
             self.assertEqual(key, (here / "api.key").read_text())
             self.assertGreaterEqual(len(key), 40)
             config = json.loads((here / "config.json").read_text())
+
             self.assertEqual(config["models"][0]["model"], str(model))
             self.assertEqual(config["server"], {"host": "127.0.0.1", "port": 18730})
             setup.webui("https://tower.example.invalid:8443")
+
             self.assertIn("OPENAI_API_KEY=" + key, (here / "private.env").read_text())
             self.assertNotIn(key, (here / "settings.env").read_text())
+
             with self.assertRaises(SystemExit):
                 setup.webui("http://outside.example.invalid")
 
@@ -43,14 +47,17 @@ class ProjectTests(unittest.TestCase):
             path = Path(tmp) / "test"
             path.write_bytes(b"content")
             asset = {"file": "test", "sha256": hashlib.sha256(b"content").hexdigest()}
+
             self.assertEqual(setup.fetch(asset), path)
             path.write_bytes(b"corrupt")
+
             with self.assertRaises(SystemExit):
                 setup.fetch(asset)
 
     def test_synthetic_cases(self):
         for i in range(3):
             body = replay.payload(i)
+
             self.assertEqual(body["model"], "qwen4")
             self.assertGreater(len(body["messages"][1]["content"]), 250000)
             answer = json.dumps(replay.fixtures.task(i)[1])
@@ -66,11 +73,7 @@ class ProjectTests(unittest.TestCase):
             stream = [
                 event({"reasoning_content": "ok"}),
                 event(
-                    {
-                        "tool_calls": [
-                            {"function": {"name": "submit_patch", "arguments": answer}}
-                        ]
-                    }
+                    {"tool_calls": [{"function": {"name": "submit_patch", "arguments": answer}}]}
                 ),
                 b"data: "
                 + json.dumps(
@@ -84,8 +87,10 @@ class ProjectTests(unittest.TestCase):
                 ).encode(),
                 b"data: [DONE]",
             ]
+
             with patch("replay.time.monotonic", side_effect=[1, 2, 3, 4]):
                 result = replay.score(i, stream, 0)
+
             self.assertTrue(result["passed"])
             self.assertEqual(result["decode_tps"], 99)
             self.assertFalse(replay.score(i, stream[:-1], 0)["passed"])
@@ -95,13 +100,14 @@ class ProjectTests(unittest.TestCase):
         archive = ROOT / "archive/reference-experiment"
         runs = json.loads((archive / "benchmark-results.json").read_text())
         versions = json.loads((archive / "versions.json").read_text())
+
         self.assertEqual(set(versions), {"Basalt", "SmallTide", "Strata"})
         self.assertEqual(len(runs), 17)
         self.assertEqual({r["engine"] for r in runs}, {"Basalt", "SmallTide", "Strata"})
+
         for r in runs:
             self.assertEqual(r["passed"], all(r["tests"].values()))
-            self.assertFalse(
-                {"snapshot", "log", "environment", "hardware", "messages"} & r.keys()
-            )
+            self.assertFalse({"snapshot", "log", "environment", "hardware", "messages"} & r.keys())
+
         for p in (ROOT / "configs").glob("*.json"):
             json.loads(p.read_text())

@@ -19,6 +19,7 @@ ASSETS = json.loads((ROOT / "configs/assets.json").read_text())
 
 def fetch(asset: dict[str, str]) -> Path:
     """Verify cached and resumed downloads before exposing the final path."""
+
     destination = DATA / asset["file"]
     partial = destination.with_suffix(destination.suffix + ".part")
 
@@ -41,6 +42,7 @@ def fetch(asset: dict[str, str]) -> Path:
         )
 
     download = destination if destination.exists() else partial
+
     with download.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != asset["sha256"]:
             raise SystemExit(f"Checksum mismatch. Inspect {download} before retrying.")
@@ -53,6 +55,7 @@ def fetch(asset: dict[str, str]) -> Path:
 
 def configure(model: Path) -> None:
     """Seed missing settings while preserving existing credentials and overrides."""
+
     configuration = json.loads((ROOT / "configs/basalt.json").read_text())
     configuration["models"][0]["model"] = str(model.resolve())
 
@@ -66,15 +69,18 @@ def configure(model: Path) -> None:
 
 def extract_runtime(archive: Path, runtime: Path) -> None:
     """Stage a single release directory before moving it into place."""
+
     with tempfile.TemporaryDirectory(dir=DATA) as staging:
         with tarfile.open(archive) as t:
             t.extractall(staging, filter="data")
 
         candidates = list(Path(staging).rglob("bin/basalt"))
+
         if len(candidates) != 1:
             raise SystemExit("Unexpected archive layout")
 
         source = candidates[0].parents[1]
+
         if source == Path(staging):
             raise SystemExit("Expected a top-level release directory")
 
@@ -83,6 +89,7 @@ def extract_runtime(archive: Path, runtime: Path) -> None:
 
 def install() -> None:
     """Prepare the pinned runtime and weights without starting services."""
+
     archive = fetch(ASSETS["runtime"])
     runtime = DATA / "runtime"
 
@@ -97,15 +104,18 @@ def install() -> None:
 
 def create_webui_credentials() -> None:
     """Keep existing passwords and signing keys when setup runs again."""
+
     api_key = (DATA / "api.key").read_text().strip()
 
     private = DATA / "private.env"
+
     if not private.exists():
         with private.open("x") as file:
             file.write(f"WEBUI_SECRET_KEY={secrets.token_urlsafe(48)}\n")
             file.write(f"OPENAI_API_KEY={api_key}\n")
 
     bootstrap = DATA / "bootstrap.env"
+
     if not bootstrap.exists():
         with bootstrap.open("x") as file:
             file.write("WEBUI_ADMIN_EMAIL=admin@example.org\n")
@@ -114,18 +124,23 @@ def create_webui_credentials() -> None:
 
 def prepare_search() -> None:
     """Create a private search configuration on first use."""
+
     directory = Path.home() / "basalt-search"
     directory.mkdir(mode=0o700, exist_ok=True)
     settings = directory / "settings.yml"
+
     if not settings.exists():
         template = (ROOT / "configs/searxng.yml.example").read_text()
+
         with settings.open("x") as file:
             file.write(template.replace("SECRET_KEY_PLACEHOLDER", secrets.token_hex(32)))
+
     print("Prepared", settings)
 
 
 def webui(origin: str, search: bool = False) -> None:
     """Validate the selected origin before writing WebUI settings."""
+
     if origin != "http://127.0.0.1:18731" and not re.fullmatch(
         r"https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?", origin
     ):
@@ -141,6 +156,7 @@ def webui(origin: str, search: bool = False) -> None:
         f"WEBUI_SESSION_COOKIE_SECURE={secure}\n"
         f"WEBUI_AUTH_COOKIE_SECURE={secure}\n"
     )
+
     if search:
         settings += (
             "ENABLE_WEB_SEARCH=true\n"
@@ -149,11 +165,13 @@ def webui(origin: str, search: bool = False) -> None:
             "WEB_SEARCH_RESULT_COUNT=5\n"
             "WEB_SEARCH_CONCURRENT_REQUESTS=2\n"
         )
+
     (DATA / "settings.env").write_text(settings)
 
 
 def main() -> None:
     """Prepare only the selected components."""
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--webui",
@@ -168,6 +186,7 @@ def main() -> None:
 
     if args.searxng:
         prepare_search()
+
     if args.webui:
         webui(args.webui, args.searxng)
     elif not args.searxng:

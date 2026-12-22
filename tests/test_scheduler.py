@@ -19,6 +19,7 @@ class SchedulingTests(unittest.TestCase):
         passing = {"state": "done", "result": {"decode_tps": 40}}
         failed = {"state": "failed", "result": {"decode_tps": 100}}
         parents = {"bad": failed, "first": passing, "second": passing}
+
         self.assertEqual(fastest_screen(parents), "first")
 
     def test_missing_or_zero_rate_cannot_win(self) -> None:

@@ -15,9 +15,7 @@ CLI = [sys.executable, "orchestrator/campaign.py"]
 
 
 def task(name, mode="ok", **spec):
-    return dict(
-        name=name, script="tests/campaign_task.py", args=[mode], hardware=False, **spec
-    )
+    return dict(name=name, script="tests/campaign_task.py", args=[mode], hardware=False, **spec)
 
 
 class Recovery(unittest.TestCase):
@@ -38,7 +36,9 @@ class Recovery(unittest.TestCase):
             timeout=30,
             check=False,
         )
+
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+
         return p.stdout
 
     def init(self, *jobs):
@@ -50,19 +50,21 @@ class Recovery(unittest.TestCase):
         return json.loads((self.state / "STATE.json").read_text())["jobs"]
 
     def waiting(self):
-        p = subprocess.Popen(
-            CLI + ["worker"], cwd=ROOT, env=self.env, stdout=subprocess.DEVNULL
-        )
+        p = subprocess.Popen(CLI + ["worker"], cwd=ROOT, env=self.env, stdout=subprocess.DEVNULL)
         self.addCleanup(self.cleanup, p)
+
         for _ in range(150):
             if list(self.state.glob("attempts/*/*/progress")):
                 return p
+
             time.sleep(0.05)
+
         self.fail("test job failed to reach checkpoint")
 
     def cleanup(self, p):
         if p.poll() is None:
             p.terminate()
+
         p.wait(10)
 
     def test_crash_recovery(self):
@@ -72,23 +74,30 @@ class Recovery(unittest.TestCase):
         p.kill()
         p.wait(5)
         (self.state / "released").touch()
+
         for _ in range(60):
             if "Worker idle" in self.cli("status"):
                 break
+
             time.sleep(0.1)
+
         self.cli("worker")
         rows = self.jobs()
+
         self.assertEqual(rows["first"]["attempts"], 1)
         self.assertEqual(rows["second"]["attempts"], 2)
+
         with sqlite3.connect(self.state / "jobs.db") as db:
             self.assertEqual(
-                db.execute(
-                    "SELECT count(*) FROM attempts WHERE reason='interrupted'"
-                ).fetchone()[0],
+                db.execute("SELECT count(*) FROM attempts WHERE reason='interrupted'").fetchone()[
+                    0
+                ],
                 1,
             )
+
         (self.state / "report.md").unlink()
         self.cli("worker")
+
         self.assertIn("complete", self.cli("report"))
         self.assertEqual(self.jobs(), rows)
 
@@ -97,49 +106,55 @@ class Recovery(unittest.TestCase):
         p = self.waiting()
         self.cli("pause")
         (self.state / "released").touch()
+
         self.assertEqual(p.wait(5), 0)
         self.assertEqual(self.jobs()["next"]["state"], "pending")
         self.cli("resume", "--foreground")
+
         self.assertEqual(self.jobs()["next"]["state"], "done")
 
     def test_stop_then_resume(self):
         self.init(task("first", "wait"))
         p = self.waiting()
         self.cli("stop")
+
         self.assertEqual(p.wait(5), 0)
         (self.state / "released").touch()
         self.cli("resume", "--foreground")
+
         self.assertEqual(self.jobs()["first"]["attempts"], 2)
         self.assertEqual(self.jobs()["first"]["state"], "done")
 
     def test_interrupted_commit(self):
         self.init(task("first"))
         self.cli("worker")
+
         with sqlite3.connect(self.state / "jobs.db") as db:
             db.execute("UPDATE jobs SET state='running',result=NULL,sha=NULL")
             db.execute("UPDATE attempts SET ended=NULL")
+
         self.cli("worker")
+
         self.assertEqual(self.jobs()["first"]["reason"], "recovered receipt")
         self.assertEqual(self.jobs()["first"]["attempts"], 1)
 
     def test_corrupt_and_changed_inputs(self):
         f = self.home / "input"
         f.write_text("a")
-        self.init(
-            task("one", files=[str(f)], artifacts=["evidence.txt"]), task("independent")
-        )
+        self.init(task("one", files=[str(f)], artifacts=["evidence.txt"]), task("independent"))
         self.cli("worker")
         old = self.jobs()
         (self.state / old["one"]["evidence"] / "receipt.json").write_text("corrupt")
         self.cli("worker")
+
         self.assertEqual(self.jobs()["one"]["attempts"], 2)
-        (self.state / self.jobs()["one"]["evidence"] / "evidence.txt").write_text(
-            "changed"
-        )
+        (self.state / self.jobs()["one"]["evidence"] / "evidence.txt").write_text("changed")
         self.cli("worker")
+
         self.assertEqual(self.jobs()["one"]["attempts"], 3)
         f.write_text("b")
         self.cli("worker")
+
         self.assertNotEqual(self.jobs()["one"]["id"], old["one"]["id"])
         self.assertEqual(self.jobs()["independent"], old["independent"])
 
@@ -154,6 +169,7 @@ class Recovery(unittest.TestCase):
         )
         self.cli("worker", code=2)
         rows = self.jobs()
+
         self.assertEqual(rows["bad"]["state"], "failed")
         self.assertEqual(rows["blocked"]["state"], "blocked")
         self.assertEqual(rows["mismatch"]["state"], "blocked")
@@ -165,6 +181,7 @@ class Recovery(unittest.TestCase):
         self.assertEqual(rows["other"]["state"], "done")
         self.cli("retry-failed", rows["bad"]["id"][:12])
         self.cli("worker", code=2)
+
         self.assertEqual(self.jobs()["bad"]["attempts"], 2)
         self.assertEqual(self.jobs()["slow"]["attempts"], 2)
 
@@ -176,6 +193,7 @@ class Recovery(unittest.TestCase):
         )
         self.cli("worker", code=2)
         rows = self.jobs()
+
         self.assertEqual(rows["regression"]["state"], "failed-checks")
         self.assertEqual(rows["target"]["selected"], "pass")
         self.assertEqual(rows["target"]["result"]["argv"][-1], "a")
@@ -203,10 +221,12 @@ class Recovery(unittest.TestCase):
         )
         self.cli("worker")
         row = self.jobs()["pilot"]
+
         self.assertEqual(row["state"], "done")
         self.assertEqual(row["result"]["input"], 128000)
         self.assertFalse((self.state / row["evidence"] / "trial.key").exists())
         self.cli("worker")
+
         self.assertEqual(self.jobs()["pilot"]["attempts"], 1)
 
     def test_prepare_only_creates_missing_notes(self):
@@ -219,10 +239,12 @@ class Recovery(unittest.TestCase):
             "PLAN.md",
             "DECISIONS.md",
         }
+
         self.assertEqual({path.name for path in self.state.glob("*.md")}, expected)
 
         for name in expected:
             template = (ROOT / "templates" / name).read_text()
+
             self.assertEqual((self.state / name).read_text(), template)
 
         self.assertFalse((self.state / "jobs.db").exists())
@@ -233,13 +255,16 @@ class Recovery(unittest.TestCase):
         (self.state / "RESEARCH.md").unlink()
 
         self.cli("prepare")
+
         self.assertTrue((self.state / "RESEARCH.md").exists())
 
         self.init(task("pilot"))
+
         self.assertIn("pilot", (self.state / "JOBS.md").read_text())
 
         self.cli("worker")
         self.cli("resume", "--foreground")
+
         self.assertEqual(notes.read_text(), "My local experiment plan")
         self.assertEqual(self.jobs()["pilot"]["attempts"], 1)
 
@@ -251,13 +276,12 @@ class Recovery(unittest.TestCase):
         self.assertFalse((self.state / "versions.json").exists())
 
         plan = (self.state / "plan.json").read_text()
+
         self.assertNotIn("archive/reference-experiment", plan)
         self.assertEqual(len(json.loads(plan)["jobs"]), 6)
 
         for template in (ROOT / "templates").glob("*.md"):
-            self.assertEqual(
-                (self.state / template.name).read_bytes(), template.read_bytes()
-            )
+            self.assertEqual((self.state / template.name).read_bytes(), template.read_bytes())
 
     def test_missing_plan_cannot_replace_existing_checkpoint(self):
         self.init(task("pilot"))

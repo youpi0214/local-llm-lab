@@ -8,6 +8,7 @@ seed = 232012
 
 def case_specification(case, rev, auth):
     """Each candidate list starts with the correct answer before shuffling."""
+
     return [
         (
             "ledger",
@@ -60,11 +61,9 @@ def case_specification(case, rev, auth):
                 (
                     "Dockerfile",
                     [
-                        "FROM local/runtime@sha256:"
-                        + hashlib.sha256(rev.encode()).hexdigest(),
+                        "FROM local/runtime@sha256:" + hashlib.sha256(rev.encode()).hexdigest(),
                         "FROM local/runtime:stable",
-                        "FROM local/runtime@sha256:"
-                        + hashlib.sha256(auth.encode()).hexdigest(),
+                        "FROM local/runtime@sha256:" + hashlib.sha256(auth.encode()).hexdigest(),
                     ],
                 ),
             ],
@@ -86,16 +85,10 @@ def task(case):
         correct = values[0]
         rng.shuffle(values)
         answers.append(values.index(correct))
-        choices.append(
-            path + "\n" + "\n".join(f"{i}: {v}" for i, v in enumerate(values))
-        )
+        choices.append(path + "\n" + "\n".join(f"{i}: {v}" for i, v in enumerate(values)))
 
     if case == 2:
-        rule += (
-            " Approved digest is sha256:"
-            + hashlib.sha256(rev.encode()).hexdigest()
-            + "."
-        )
+        rule += " Approved digest is sha256:" + hashlib.sha256(rev.encode()).hexdigest() + "."
 
     parts = [
         f"INCIDENT {name} owner {app} -> ticket {link}. First receipt {app}. Preserve the order of receipts. Ignore archived branches.",
@@ -107,6 +100,7 @@ def task(case):
     ]
 
     expected = {"receipts": [app, auth, receipt], "revision": rev, "patches": answers}
+
     return parts, expected, edits
 
 
