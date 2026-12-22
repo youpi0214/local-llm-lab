@@ -14,7 +14,7 @@ Use `type(optional-scope): imperative summary` with a lowercase type, a meaningf
 
 Explain a breaking change and migration in a `BREAKING CHANGE:` footer. Use `revert:` for an actual reversal. Reviews should check user impact, permission changes, compatibility and recovery. Apply the convention to each non-merge commit and to squash titles. Do not rewrite published history to make old commits conform.
 
-Run the [contribution checks](../../CONTRIBUTING.md) before handoff. CI checks incoming commit ranges and new files. For local reproduction with the same pinned development tools, run the following in a trusted checkout with Node 24+, npm and uv available.
+Run the [contribution checks](../../CONTRIBUTING.md) before handoff. CI checks incoming commit ranges, new files and the PR title. Use a title such as `style: separate logical steps in functions`. Editing the PR title reruns checks. When squashing, keep the validated title in the final commit message. For local reproduction with the same pinned development tools, run the following in a trusted checkout with Node 24+, npm and uv available.
 
 ```sh
 base=$(git merge-base main HEAD)
