@@ -416,6 +416,12 @@ class Client:
             print("Restored. Run opencode reload when idle.")
         else:
             print("Managed files match deployment.")
+            version = record.get("version")
+            if version and version_key(version) > version_key(checkout_version()):
+                self._validate(record)
+                print("Managed client is newer than this checkout. Skipping downgrade preview.")
+                return
+
             self.deploy()
 
 
@@ -488,7 +494,14 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except (KeyError, TypeError, AttributeError, OSError, subprocess.SubprocessError) as exc:
+    except (
+        KeyError,
+        TypeError,
+        AttributeError,
+        OSError,
+        SyntaxError,
+        subprocess.SubprocessError,
+    ) as exc:
         sys.exit(f"Check prerequisites and private configuration ({type(exc).__name__})")
     except ValueError as exc:
         sys.exit(str(exc))

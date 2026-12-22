@@ -7,37 +7,14 @@ import sys
 from pathlib import Path
 
 from .deploy import Client, checkout_version, version_key
-
-REPOSITORY = "https://github.com/youpi0214/local-llm-lab.git"
+from .lifecycle import MODES, online, settings
+from .releases import COMMIT, stable_tags
 
 
 def latest_tag() -> str:
-    """Read stable versions without fetching code or changing local Git refs."""
+    """Select the latest stable version numerically."""
 
-    result = subprocess.run(
-        ["git", "ls-remote", "--tags", "--refs", REPOSITORY, "refs/tags/v*"],
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=20,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )
-
-    versions = []
-    for line in result.stdout.splitlines():
-        _, marker, version = line.partition("\trefs/tags/v")
-        if not marker:
-            continue
-
-        try:
-            versions.append(version_key(version))
-        except ValueError:
-            continue
-
-    if not versions:
-        raise ValueError("No stable release tags found. Check the releases page.")
-
-    return ".".join(map(str, max(versions)))
+    return max(stable_tags(), key=version_key)
 
 
 def run(client: Client, action: str) -> None:
@@ -59,6 +36,8 @@ def run(client: Client, action: str) -> None:
     print("Managed client", installed or label)
 
     if action == "check":
+        if os.environ.get("LAB_OFFLINE") == "1":
+            raise ValueError("LAB_OFFLINE=1 blocks network updates.")
         latest = latest_tag()
         print("Latest stable tag", "v" + latest)
         if version_key(latest) > version_key(target):
@@ -73,6 +52,9 @@ def run(client: Client, action: str) -> None:
     if action == "rollback":
         if previous.get("operation") != "update":
             raise ValueError("Latest transaction was not an update. Review lab.deploy status.")
+        if settings(client)["mode"] == "automatic":
+            settings(client, "notify")
+            print("Switched to notify before rollback.")
         client.check(rollback=True)
         return
 
@@ -86,22 +68,77 @@ def build_parser() -> argparse.ArgumentParser:
     """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "preview", "apply", "rollback", "recover"])
+    parser.add_argument(
+        "action",
+        nargs="?",
+        default="sync",
+        choices=[
+            "check",
+            "preview",
+            "apply",
+            "rollback",
+            "recover",
+            "mode",
+            "sync",
+            "review",
+            "upgrade",
+            "stage",
+        ],
+    )
+    parser.add_argument("value", nargs="?", help="Stable version or off, notify, automatic")
+    parser.add_argument("--destination", type=Path, help="A new toolkit folder for stage")
+    parser.add_argument("--commit", help="Full commit printed by review")
 
     return parser
 
 
 def main() -> None:
-    """Require an explicit action, including for the public network check."""
+    """Keep automatic checks on the update entry point only."""
 
     parser = build_parser()
     args = parser.parse_args()
     os.umask(0o077)
 
     try:
-        run(Client(Path.home()), args.action)
-    except (OSError, subprocess.SubprocessError, KeyError, TypeError, AttributeError) as error:
-        sys.exit(f"Check Git access and local configuration ({type(error).__name__}).")
+        client = Client(Path.home())
+        if args.commit is not None and args.action not in ("upgrade", "stage"):
+            parser.error("--commit applies only to upgrade and stage")
+        if (args.action == "stage") != (args.destination is not None):
+            parser.error("--destination is required for stage only")
+
+        if args.action == "mode":
+            if args.value is not None and args.value not in MODES:
+                parser.error("Choose off, notify or automatic")
+            print("Update mode", settings(client, args.value)["mode"])
+            return
+
+        if args.value is not None:
+            if args.action not in ("review", "upgrade", "stage"):
+                parser.error("Unexpected version")
+            version_key(args.value)
+
+        if args.action in ("upgrade", "stage") and (
+            not args.value or not COMMIT.fullmatch(args.commit or "")
+        ):
+            parser.error("Review the release first. This command requires a version and --commit.")
+
+        if args.action in ("sync", "review", "upgrade", "stage"):
+            online(client, args.action, args.value, args.commit, args.destination)
+        else:
+            run(client, args.action)
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"Update prerequisite failed ({Path(error.cmd[0]).name}). Check docs/updates.md.")
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        SyntaxError,
+    ) as error:
+        sys.exit(
+            f"Check network, Git, Node, OpenCode and local configuration ({type(error).__name__})."
+        )
     except ValueError as error:
         sys.exit(str(error))
 

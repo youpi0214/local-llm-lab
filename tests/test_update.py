@@ -159,7 +159,7 @@ class ClientUpdates(unittest.TestCase):
     def test_stable_tags_are_sorted_numerically(self) -> None:
         with patch.object(update.subprocess, "run") as git:
             git.return_value.stdout = "".join(
-                f"abc\trefs/tags/v{tag}\n" for tag in ("0.10.0", "0.9.0", "1.0.0-rc1", "bad")
+                f"{'a' * 40}\trefs/tags/v{tag}\n" for tag in ("0.10.0", "0.9.0", "1.0.0-rc1", "bad")
             )
             self.assertEqual(update.latest_tag(), "0.10.0")
 

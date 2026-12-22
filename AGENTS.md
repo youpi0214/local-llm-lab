@@ -18,7 +18,7 @@ For coding evaluations, start with [offline controls](docs/evaluations.md). Dist
 
 ## Guided setup and existing deployments
 
-For a release upgrade follow [managed updates](docs/updates.md). Compare versions, preserve the previous checkout, preview from the chosen release and agree on recovery before applying. Keep service migrations separate.
+For a release upgrade follow [managed updates](docs/updates.md). During authorized maintenance, inspect `python3 -B -m lab.update mode` before using `python3 -B -m lab.update sync`. Sync can install eligible patches in automatic mode. For advice only use review with network consent. Honor offline restrictions and obtain approval for the exact selected commit before an explicit upgrade. Compare versions, preserve the previous checkout, preview from the chosen release and agree on recovery before applying. Keep service migrations separate.
 
 For a [hardware recommendation](docs/recommendations.md), agree on machine role, workload, input tokens and priority. Run `python3 -B -m lab recommend` with those choices on the inference host. Explain the shortlist and exclusions. Treat historical memory comparisons as estimates. Label simulated results explicitly. When the catalog has no match, discuss smaller workloads or another reviewed profile before recommending an installation.
 
