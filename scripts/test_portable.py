@@ -13,6 +13,8 @@ from lab.discovery import discover
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = (
+    "compare",
+    "comparison_scores",
     "deployment",
     "discovery",
     "discovery_selection",
