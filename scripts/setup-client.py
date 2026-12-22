@@ -1,4 +1,5 @@
 """Register private search with OpenCode v2 on a laptop."""
+
 import argparse
 import shutil
 import subprocess
@@ -6,13 +7,22 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
-def register(name, *command):
+def register(name: str, *command: str) -> None:
+    """Register a command with the existing OpenCode installation."""
     subprocess.run(["opencode", "mcp", "add", name, "--global", "--", *command], check=True)
 
 
-def install_search(origin):
+def install_search(origin: str) -> None:
+    """Validate the HTTPS origin before copying the search adapter."""
     url = urlsplit(origin)
-    if url.scheme != "https" or not url.hostname or url.username or url.path or url.query or url.fragment:
+    if (
+        url.scheme != "https"
+        or not url.hostname
+        or url.username
+        or url.path
+        or url.query
+        or url.fragment
+    ):
         raise SystemExit("Expected an HTTPS origin without a path or credentials")
     uv = shutil.which("uv")
     if not uv:
