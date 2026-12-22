@@ -1,6 +1,7 @@
 import { Plugin } from "@opencode/plugin"
 import {
   readFileSync,
+  readdirSync,
   writeFileSync,
   appendFileSync,
   existsSync,
@@ -12,7 +13,7 @@ import {
 import { dirname, join } from "node:path"
 import { homedir } from "node:os"
 import { execFileSync } from "node:child_process"
-import { hash, restricted, start, observe, schema, route, size } from "./router.mjs"
+import { hash, restricted, start, observe, schema, route, size, reserveReason } from "./router.mjs"
 import { consult } from "./provider.mjs"
 
 const base = join(homedir(), ".local/state/oc-hybrid")
@@ -56,6 +57,7 @@ const record = (t, event, info = {}) =>
     JSON.stringify({
       time: Date.now(),
       task: t.id,
+      session: t.session,
       event,
       agent: t.primary.agent,
       model: t.primary.providerID + "/" + t.primary.id,
@@ -104,6 +106,22 @@ function reserve(owner) {
     return true
   } catch {
     return false
+  }
+}
+
+function checkReserve(policy) {
+  if (policy.reservePercent === undefined || policy.reservePercent === 0) return null
+
+  const dir = join(homedir(), ".cache/omarchy/agent-usage")
+
+  try {
+    const files = readdirSync(dir).filter((name) => /^codex-limits-.*\.json$/.test(name))
+
+    if (files.length !== 1) return "usage-unknown"
+
+    return reserveReason(policy, read(join(dir, files[0])), Date.now())
+  } catch {
+    return "usage-unknown"
   }
 }
 
@@ -173,6 +191,8 @@ export default Plugin.define({
       const p = policy(),
         text = e.prompt.text,
         t = start(text, p)
+
+      t.session = hash(e.sessionID).slice(0, 16)
       t.id = hash(e.sessionID + e.messageID).slice(0, 16)
       t.primary = p.primary
       t.message = e.messageID
@@ -468,6 +488,10 @@ export default Plugin.define({
             let result
 
             for (let retry = 0; ; retry++) {
+              const limit = checkReserve(p)
+
+              if (limit) return defer(limit)
+
               t.calls++
               record(t, "attempt", { ...meta, retry })
 

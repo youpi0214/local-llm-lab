@@ -8,6 +8,8 @@ Before changing the toolkit, read the [engineering standards](docs/standards/eng
 
 Use the owner's goal to choose the path below. The benchmark prompt is a historical work order. Only run a campaign when requested. The [reference hardware](README.md#reference-hardware) describes the original test system.
 
+For coding evaluations, start with [offline controls](docs/evaluations.md). Distinguish validation results from consultation outcomes. Run live cases only within the owner's authorized scope. Keep client metrics outside Git. Use the [dependency inventory](docs/runtime-separation.md) before planning any runtime move. A clean scan cannot establish that deletion is safe.
+
 ## Keep reference material separate
 
 - Treat `archive/reference-experiment/` and the README performance tables as historical examples only. Never import them as a plan, current hardware, model choices, benchmark evidence or recovery checkpoints.

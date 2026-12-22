@@ -113,3 +113,5 @@ Run `python3 -m unittest discover -s tests -p test_server.py` for disposable fil
 | Other inference engines, coding agents and cloud providers | No production adapters in this release |
 
 The discovery catalog, client model selection and engine binaries are separate. Adding a model to the catalog enables planning only. Do not infer hardware or agent support from a configuration file.
+
+See [retiring a legacy workspace](runtime-separation.md) for the read-only dependency audit and cutover prerequisites.

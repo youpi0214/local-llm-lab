@@ -86,6 +86,8 @@ def show_stats() -> None:
     finished = {}
     attempts = []
     replies = 0
+    advised = set()
+    deferrals = Counter()
 
     if log.exists():
         for line in log.read_text().splitlines():
@@ -98,6 +100,11 @@ def show_stats() -> None:
             elif event["event"] == "returned":
                 replies += 1
 
+                if event.get("status") == "ok" and event.get("task"):
+                    advised.add(event["task"])
+            elif event["event"] == "deferred":
+                deferrals[event.get("why", "unknown")] += 1
+
     turns = finished.values()
     local = sum(not turn["calls"] and not turn["pending"] for turn in turns)
     share = f"{local / len(turns):.1%}" if turns else "n/a"
@@ -106,10 +113,16 @@ def show_stats() -> None:
     for field in ("agent", "reason"):
         print(field, dict(Counter(attempt[field] for attempt in attempts)))
 
-    resolved = sum(bool(turn["resolved"]) for turn in turns)
+    resolved = sum(bool(turn.get("resolved")) for turn in turns)
     print(
         "Replies", replies, "/", len(attempts), "observed passing validation after advice", resolved
     )
+    outcomes = Counter(
+        finished[task].get("validation", "unknown") for task in advised if task in finished
+    )
+    print("Last observed check on finished turns with advice", dict(outcomes))
+    print("Deferrals", dict(deferrals))
+
     tokens = Counter()
 
     for turn in turns:
