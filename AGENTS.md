@@ -8,7 +8,7 @@ Before changing the toolkit, read the [engineering standards](docs/standards/eng
 
 Use the owner's goal to choose the path below. The benchmark prompt is a historical work order. Only run a campaign when requested. The [reference hardware](README.md#reference-hardware) describes the original test system.
 
-For coding evaluations, start with [offline controls](docs/evaluations.md). Distinguish validation results from consultation outcomes. Run live cases only within the owner's authorized scope. Keep client metrics outside Git. Use the [dependency inventory](docs/runtime-separation.md) before planning any runtime move. A clean scan cannot establish that deletion is safe.
+For coding evaluations, start with [offline controls](docs/evaluations.md). Distinguish validation results from consultation outcomes. Run live cases only within the owner's authorized scope. Keep client metrics outside Git. Use the [dependency inventory](docs/runtime-separation.md) before planning any runtime move. A clean scan cannot establish that deletion is safe. For an adopted Basalt service, follow the [runtime staging and recovery guide](docs/runtime-separation.md#stage-the-runtime). Stage only after reviewing the asset trees. Require an explicit maintenance window before activation or rollback. Preserve the original workspace and private recovery state.
 
 ## Keep reference material separate
 
