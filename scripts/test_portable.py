@@ -30,6 +30,7 @@ SUITES = (
     "release_notes",
     "selection",
     "start",
+    "tooling",
     "update",
 )
 

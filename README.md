@@ -57,6 +57,15 @@ The JSON report marks the result as simulated. Look under `not_recommended`.
 The example GPU has 8,192 MiB of VRAM. The bundled profile requires 12,000 MiB.
 Try `examples/hardware/reference.json` to see a candidate instead.
 
+### Which tools does my agent need?
+
+Start with [the tool planner](docs/agent-tools.md). It checks what you already use
+and suggests what to verify, discuss or hold based on your workload and privacy needs.
+
+```sh
+python3 -B -m lab.tooling --simulate examples/hardware/cpu-only.json --workload coding
+```
+
 ## What can my machine run?
 
 Use the [engine and model comparison](docs/selection.md) to explore

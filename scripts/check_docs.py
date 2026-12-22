@@ -12,7 +12,19 @@ from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lab import __main__, choose, compare, dependencies, deploy, evaluate, runtime, server, start, update
+from lab import (
+    __main__,
+    choose,
+    compare,
+    dependencies,
+    deploy,
+    evaluate,
+    runtime,
+    server,
+    start,
+    tooling,
+    update,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = {
@@ -20,6 +32,7 @@ COMMANDS = {
     "lab.choose": choose,
     "lab.compare": compare,
     "lab.start": start,
+    "lab.tooling": tooling,
     "lab.update": update,
     "lab.deploy": deploy,
     "lab.dependencies": dependencies,
