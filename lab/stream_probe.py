@@ -50,7 +50,7 @@ def read_stream(response: http.client.HTTPResponse, request: dict, start: float)
             if fragment is not None and not isinstance(fragment, str):
                 raise ValueError
             if fragment:
-                first = first or time.monotonic()
+                first = first or time.perf_counter()
                 text.append(fragment)
             reason = choice.get("finish_reason")
             if reason is not None:
@@ -64,7 +64,10 @@ def read_stream(response: http.client.HTTPResponse, request: dict, start: float)
 def measure(request: dict, usage: dict, start: float, first: float, answer: str) -> dict:
     """Score exact answers and measure end-to-end output rate."""
 
-    elapsed = time.monotonic() - start
+    elapsed = time.perf_counter() - start
+    if elapsed <= 0 or first <= start:
+        return {"error": "timer_resolution"}
+
     prompt = usage.get("prompt_tokens")
     output = usage.get("completion_tokens")
 
@@ -97,7 +100,7 @@ def probe(request: dict) -> dict:
 
     connection = http.client.HTTPConnection("127.0.0.1", request["port"], timeout=15)
     try:
-        start = time.monotonic()
+        start = time.perf_counter()
         connection.request(
             "POST",
             "/v1/chat/completions",

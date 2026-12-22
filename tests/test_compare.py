@@ -165,7 +165,12 @@ class Compare(unittest.TestCase):
 
             args.extend(["--approve", token, "--out", str(out)])
             with patch.object(sys, "argv", args), redirect_stderr(StringIO()):
-                compare.main()
+                try:
+                    compare.main()
+                except SystemExit:
+                    report = json.loads((out / "report.json").read_text())
+                    self.fail([row.get("error") for row in report["samples"]])
+
                 with self.assertRaises(SystemExit):
                     compare.main()
 
@@ -178,6 +183,21 @@ class Compare(unittest.TestCase):
 
 
 class StreamChecks(unittest.TestCase):
+    def test_fast_stream_uses_high_resolution_time(self) -> None:
+        request = {"model": "a", "expected": "yes", "context": 100, "max_tokens": 8}
+        stream = BytesIO(
+            b'data: {"model":"a","choices":[{"delta":{"content":"yes"},"finish_reason":"stop"}]}\n'
+            b'data: {"usage":{"prompt_tokens":6,"completion_tokens":1}}\n'
+            b"data: [DONE]\n"
+        )
+        with (
+            patch.object(stream_probe.time, "monotonic", return_value=1),
+            patch.object(stream_probe.time, "perf_counter", side_effect=[1.001, 1.002]),
+        ):
+            sample = stream_probe.read_stream(stream, request, 1)
+        self.assertAlmostEqual(sample["ttft_ms"], 1)
+        self.assertAlmostEqual(sample["tokens_per_second"], 500)
+
     def test_wrong_model_and_truncated_stream(self) -> None:
         request = {"model": "expected"}
         mismatch = BytesIO(b'data: {"model":"other"}\n')
