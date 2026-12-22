@@ -96,6 +96,8 @@ flowchart TD
     G --> H[Local inference]
 ```
 
+Already have two shortlisted models running locally? [Compare them on your own tasks](docs/comparisons.md) with a bounded preview and a private report.
+
 ## Choose a benchmark
 
 Preview the options on the Linux inference host. This command creates no campaign.
