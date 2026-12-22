@@ -19,6 +19,7 @@ const base = join(homedir(), ".local/state/oc-hybrid")
 function policy() {
   try {
     const p = JSON.parse(readFileSync(join(homedir(), ".config/opencode/hybrid.json"), "utf8"))
+
     if (
       [
         "calls",
@@ -40,6 +41,7 @@ function policy() {
     )
       return p
   } catch {}
+
   return { mode: "local", available: false, calls: 0 }
 }
 const read = (f, d = null) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : d)
@@ -81,6 +83,7 @@ function reserve(owner) {
       const pid = Number(current.split(":")[0])
       const age = Date.now() - statSync(lock).mtimeMs
       let stale = age > 15 * 60_000
+
       if (Number.isSafeInteger(pid) && pid > 0) {
         try {
           process.kill(pid, 0)
@@ -88,13 +91,16 @@ function reserve(owner) {
           stale ||= err.code === "ESRCH"
         }
       } else if (age > 10_000) stale = true
+
       if (stale) release(current)
     } catch (err) {
       if (err.code !== "ENOENT") return false
     }
   }
+
   try {
     writeFileSync(lock, owner, { flag: "wx", mode: 0o600 })
+
     return true
   } catch {
     return false
@@ -103,8 +109,10 @@ function reserve(owner) {
 
 function denied(dir, root) {
   const paths = new Set([join(homedir(), ".config/opencode/AGENTS.md")])
+
   for (let d = dir; ; d = dirname(d)) {
     paths.add(join(d, "AGENTS.md"))
+
     for (const file of [
       "opencode.json",
       "opencode.jsonc",
@@ -112,9 +120,11 @@ function denied(dir, root) {
       ".opencode/opencode.jsonc",
     ])
       paths.add(join(d, file))
+
     if (existsSync(join(d, ".opencode-local-only"))) return true
     if (d === dirname(d)) break
   }
+
   if (existsSync(join(root, ".git"))) {
     const files = execFileSync(
       "git",
@@ -132,16 +142,23 @@ function denied(dir, root) {
       ],
       { cwd: root, timeout: 3000, encoding: "utf8" },
     )
+
     for (const f of files.split("\0").filter(Boolean)) paths.add(join(root, f))
   }
+
   for (const f of paths) {
     if (!existsSync(f)) continue
     if (f.endsWith(".opencode-local-only") || !statSync(f).isFile() || statSync(f).size > 120000)
       return true
+
     const text = readFileSync(f, "utf8")
-    if (f.endsWith("AGENTS.md") ? restricted(text) : /"(?:providers|plugins|openai)"\s*:/.test(text))
+
+    if (
+      f.endsWith("AGENTS.md") ? restricted(text) : /"(?:providers|plugins|openai)"\s*:/.test(text)
+    )
       return true
   }
+
   return false
 }
 export default Plugin.define({
@@ -159,15 +176,19 @@ export default Plugin.define({
       t.id = hash(e.sessionID + e.messageID).slice(0, 16)
       t.primary = p.primary
       t.message = e.messageID
+
       if (restricted(text) || t.command === "local") save(pending(e.sessionID) + ".private", true)
 
       if (t.command === "auto" && t.mode !== "local") save(pending(e.sessionID) + ".private", false)
+
       if (read(pending(e.sessionID) + ".private")) {
         t.mode = "local"
         t.need = null
         t.manual = null
       }
+
       const q = read(pending(e.sessionID))
+
       if (
         q &&
         !t.manual &&
@@ -178,10 +199,13 @@ export default Plugin.define({
         t.reason = "resume"
         t.command = "resume"
       }
+
       tasks.set(e.sessionID, t)
+
       if (tasks.size > 200) {
         for (const [id, old] of tasks) {
           if (old.active || old.running || id === e.sessionID) continue
+
           tasks.delete(id)
           break
         }
@@ -189,6 +213,7 @@ export default Plugin.define({
     })
     await ctx.session.hook("context", (e) => {
       const t = tasks.get(e.sessionID)
+
       if (
         !t?.primary ||
         e.agent !== t.primary.agent ||
@@ -196,16 +221,26 @@ export default Plugin.define({
         e.model.id !== t.primary.id
       ) {
         if (t) t.active = false
+
         delete e.tools.consult
+
         return
       }
+
       if (!t.active) {
         t.active = true
         record(t, "start", { mode: t.mode })
       }
+
       const p = policy()
-      if (e.system.some((s) => s.metadata?.experimental?.instructions?.some((i) => restricted(i.text))))
+
+      if (
+        e.system.some((s) =>
+          s.metadata?.experimental?.instructions?.some((i) => restricted(i.text)),
+        )
+      )
         t.mode = "local"
+
       if (
         t.mode === "local" ||
         p.mode === "local" ||
@@ -215,6 +250,7 @@ export default Plugin.define({
         t.need = null
         t.manual = null
       }
+
       if (
         t.mode === "auto" &&
         t.need &&
@@ -224,14 +260,18 @@ export default Plugin.define({
         p.mode === "auto"
       ) {
         // Keep discovery and validation available while routing. Do not race an outstanding design decision.
-        for (const name of ["edit", "write", "apply_patch", "patch", "subagent"]) delete e.tools[name]
+        for (const name of ["edit", "write", "apply_patch", "patch", "subagent"])
+          delete e.tools[name]
       }
+
       const blocked =
         t.mode === "local" ||
         p.mode === "local" ||
         !p.available ||
         ((t.mode === "manual" || p.mode === "manual") && !t.manual)
+
       if (blocked || t.deferred || t.calls >= p.calls) delete e.tools.consult
+
       let note = blocked
         ? "Stay local. No external consultation."
         : t.deferred
@@ -243,13 +283,17 @@ export default Plugin.define({
               t.reason +
               "). Gather missing evidence locally first. Respect processing restrictions. Do not claim review without a returned result."
             : "Use consult only for justified complex or risky work. Default to local execution."
+
       if (t.command === "review") note += " Review current changes. Inspect the diff locally first."
       if (t.command === "resume" && t.need)
-        note += " Recheck the original scope and current files. Rebuild the handoff from fresh evidence."
+        note +=
+          " Recheck the original scope and current files. Rebuild the handoff from fresh evidence."
+
       e.system.push({ type: "text", text: "Hybrid policy. " + note })
     })
     await ctx.session.hook("retry", (e) => {
       const primary = tasks.get(e.sessionID)?.primary
+
       if (
         primary &&
         e.model.providerID === primary.providerID &&
@@ -258,12 +302,15 @@ export default Plugin.define({
       ) {
         e.decision = { retry: false }
         const t = tasks.get(e.sessionID)
+
         if (t) record(t, "tower-error")
       }
     })
     await ctx.tool.hook("execute.after", (e) => {
       const t = tasks.get(e.sessionID)
+
       if (!t?.active || e.agent !== t.primary.agent || e.tool === "consult") return
+
       const last = t.validation,
         need = t.need
       const content = e.result?.content
@@ -271,11 +318,14 @@ export default Plugin.define({
         ? content.map((x) => x.text || "").join("\n")
         : String(content || e.error?.message || "")
       observe(t, policy(), e.tool, e.input, out, e.status === "error")
+
       if (t.validation !== last || t.need !== need) record(t, "observe", { need: t.need })
     })
     await ctx.session.hook("experimental.idle", async (e) => {
       const t = tasks.get(e.sessionID)
+
       if (!t?.active || e.background?.length) return
+
       if (
         t.need &&
         !t.reminded &&
@@ -294,12 +344,16 @@ export default Plugin.define({
             " consultation. Use consult with safe evidence now if permitted, otherwise explain why deferred. Verify before finalizing.",
           resume: true,
         })
+
         return
       }
+
       let tokens
+
       try {
         const messages = await ctx.session.context({ sessionID: e.sessionID })
         const index = messages.findIndex((m) => m.id === t.message)
+
         if (index >= 0) {
           const steps = messages
             .slice(index + 1)
@@ -310,6 +364,7 @@ export default Plugin.define({
                 m.model.id === t.primary.id &&
                 m.tokens,
             )
+
           if (steps.length)
             tokens = steps.reduce(
               (a, { tokens: v }) => ({
@@ -322,6 +377,7 @@ export default Plugin.define({
             )
         }
       } catch {}
+
       record(t, "finish", {
         tokens,
         ms: Date.now() - t.started,
@@ -341,6 +397,7 @@ export default Plugin.define({
         async execute(x, c) {
           const t = tasks.get(c.sessionID),
             p = policy()
+
           if (
             !t?.active ||
             c.agent !== t.primary.agent ||
@@ -350,20 +407,26 @@ export default Plugin.define({
             t.running
           )
             return { content: "Consultation unavailable to this caller. Stay local." }
+
           const r = route(t, p, x)
           let deny = true
+
           try {
             deny = denied(dir, root)
           } catch {}
+
           if (r.stop || deny) {
             if (deny || r.stop?.includes("sensitive") || r.stop === "task limit") t.deferred = true
+
             record(t, "blocked", { reason: r.stop || "repository" })
+
             return {
               content:
                 "No review. " +
                 (r.stop || "Repository policy prevents external processing. Stay local."),
             }
           }
+
           const { level, key, prompt, reason } = r
           const meta = {
             agent: level,
@@ -373,10 +436,12 @@ export default Plugin.define({
             reason,
             bytes: size(prompt),
           }
+
           const defer = (why) => {
             t.deferred = true
             save(pending(c.sessionID), { level, reason, task: t.id })
             record(t, "deferred", { ...meta, why })
+
             return {
               content:
                 "[DEFERRED] " +
@@ -386,31 +451,41 @@ export default Plugin.define({
                 ". No verified advice. Tell user. Continue independent work. Use [resume] in this session later.",
             }
           }
+
           if (read(outage, 0) > Date.now()) return defer("cooldown")
+
           const owner = process.pid + ":" + t.id + ":" + Date.now()
+
           if (!reserve(owner)) return defer("busy")
+
           const begin = Date.now(),
             beforeEdit = t.edits.at(-1)
+
           try {
             t.running = true
             t.seen.push(key)
             await c.progress({ title: "[DELEGATION] " + level + " · " + reason })
             let result
+
             for (let retry = 0; ; retry++) {
               t.calls++
               record(t, "attempt", { ...meta, retry })
+
               try {
                 result = await consult(ctx, p, level, prompt, c.signal)
                 break
               } catch (err) {
                 if (c.signal.aborted) {
                   record(t, "cancelled", { ...meta, ms: Date.now() - begin })
+
                   return { content: "Consultation cancelled. No advice received." }
                 }
+
                 const why = ["oauth", "model", "response"].includes(err.message)
                   ? err.message
                   : "provider"
                 record(t, "error", { ...meta, why, ms: Date.now() - begin })
+
                 if (
                   why === "provider" &&
                   /ECONNRESET|EAI_AGAIN/.test(String(err)) &&
@@ -418,33 +493,44 @@ export default Plugin.define({
                   t.calls < p.calls
                 )
                   continue
+
                 if (why === "provider") save(outage, Date.now() + p.cooldownMinutes * 60000)
+
                 return defer(why)
               }
             }
+
             if (tasks.get(c.sessionID) !== t || c.signal.aborted || t.edits.at(-1) !== beforeEdit) {
               record(t, "discarded", { ...meta, ms: Date.now() - begin })
+
               return { content: "Stale result discarded. Recheck the current task and files." }
             }
+
             t[level] = true
             t.solEdit = t.edits.at(-1)
             t.solIssues = Object.keys(t.failed)
             t.validation = "unknown"
             t.manual = null
             t.need = null
+
             if (read(pending(c.sessionID))?.level === level) unlinkSync(pending(c.sessionID))
+
             if (result.status === "unresolved" && level === "sol" && t.mode === "auto") {
               t.need = "astra"
               t.reason = "unresolved"
               t.reminded = false
             }
+
             if (result.status === "unresolved" && !t.need) t.deferred = true
+
             if (result.status === "context") {
               t.need = level
               t.reason = "context"
               t.reminded = false
             }
+
             record(t, "returned", { ...meta, ms: Date.now() - begin, status: result.status })
+
             return {
               content:
                 "[" +

@@ -6,6 +6,7 @@ export async function consult(ctx, p, level, prompt, signal) {
   const auth = (await ctx.integration.list({ location })).data.find(
     (i) => i.id === "openai",
   )?.connections
+
   if (
     auth?.length !== 1 ||
     auth[0].method !== "oauth" ||
@@ -15,9 +16,11 @@ export async function consult(ctx, p, level, prompt, signal) {
     process.env.OPENAI_BASE_URL
   )
     throw Error("oauth")
+
   const m = (await ctx.model.list({ location })).data.find(
     (m) => m.id === id && m.providerID === "openai",
   )
+
   if (
     !m ||
     m.modelID !== id ||
@@ -25,6 +28,7 @@ export async function consult(ctx, p, level, prompt, signal) {
     !["low", "medium", "high"].includes(variant)
   )
     throw Error("model")
+
   signal?.throwIfAborted()
   const model = { providerID: "openai", id, variant }
   const r = await ctx.experimental.generate.text(
@@ -39,13 +43,19 @@ export async function consult(ctx, p, level, prompt, signal) {
     .trim()
     .replace(/^\x60{3}(json)?\s*|\x60{3}$/gi, "")
     .trim()
+
   if (!text || size(text) > p.replyBytes || unsafe(text)) throw Error("response")
+
   let data
+
   try {
     data = JSON.parse(text)
   } catch {
     throw Error("response")
   }
-  if (!["ok", "unresolved", "context"].includes(data?.status) || !data.advice) throw Error("response")
+
+  if (!["ok", "unresolved", "context"].includes(data?.status) || !data.advice)
+    throw Error("response")
+
   return { text, status: data.status }
 }

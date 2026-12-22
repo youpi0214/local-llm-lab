@@ -20,6 +20,7 @@ MILLISECONDS_PER_SECOND = 1000
 
 def set_mode(policy: dict, mode: str) -> None:
     """Replace the policy atomically so concurrent readers see a complete file."""
+
     policy["mode"] = mode
     os.umask(0o077)
     temporary = POLICY.with_suffix(".tmp")
@@ -30,15 +31,20 @@ def set_mode(policy: dict, mode: str) -> None:
 
 def cooldown_seconds() -> int:
     """Convert the plugin's millisecond deadline to remaining whole seconds."""
+
     deadline = STATE / "cooldown"
+
     if not deadline.exists():
         return 0
+
     expires_at = int(deadline.read_text()) / MILLISECONDS_PER_SECOND
+
     return max(0, int(expires_at - time.time()))
 
 
 def show_status(policy: dict) -> None:
     """Show settings, outstanding reviews and provider availability."""
+
     print(json.dumps(policy, indent=2))
     # A trailing .private flag records session privacy, not a pending review.
     pending = list(STATE.glob("pending-" + "?" * SESSION_HASH_LENGTH))
@@ -54,6 +60,7 @@ def show_status(policy: dict) -> None:
 
 def show_account_usage() -> None:
     """Show optional account-wide cache data separately from plugin measurements."""
+
     for path in ACCOUNT_CACHE.glob("codex-limits-*.json"):
         account = json.loads(path.read_text())
         fetched = datetime.fromtimestamp(account["fetchedAtMs"] / MILLISECONDS_PER_SECOND)
@@ -62,6 +69,7 @@ def show_account_usage() -> None:
             account.get("tierLabel"),
             fetched.isoformat(),
         )
+
         for window in account.get("limits", []):
             print(
                 window["label"],
@@ -73,13 +81,16 @@ def show_account_usage() -> None:
 
 def show_stats() -> None:
     """Count each finished turn once, including every specialist attempt."""
+
     log = STATE / "events.jsonl"
     finished = {}
     attempts = []
     replies = 0
+
     if log.exists():
         for line in log.read_text().splitlines():
             event = json.loads(line)
+
             if event["event"] == "finish":
                 finished[event["task"]] = event
             elif event["event"] == "attempt":
@@ -91,15 +102,19 @@ def show_stats() -> None:
     local = sum(not turn["calls"] and not turn["pending"] for turn in turns)
     share = f"{local / len(turns):.1%}" if turns else "n/a"
     print("Finished turns", len(turns), "local without pending review", local, share)
+
     for field in ("agent", "reason"):
         print(field, dict(Counter(attempt[field] for attempt in attempts)))
+
     resolved = sum(bool(turn["resolved"]) for turn in turns)
     print(
         "Replies", replies, "/", len(attempts), "observed passing validation after advice", resolved
     )
     tokens = Counter()
+
     for turn in turns:
         tokens += Counter(turn.get("tokens", {}))
+
     print("Measured primary tokens (when available)", dict(tokens))
     print(
         "Handoff bytes attempted",
@@ -111,8 +126,10 @@ def show_stats() -> None:
 
 def main() -> None:
     """Dispatch an optional command, defaulting to read-only status."""
+
     policy = json.loads(POLICY.read_text())
     command = sys.argv[1] if len(sys.argv) > 1 else "status"
+
     if command in MODES:
         set_mode(policy, command)
     elif command == "status":
