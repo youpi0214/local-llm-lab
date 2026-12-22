@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/youpi0214/local-llm-lab/compare/v0.10.0...v0.11.0) (2026-12-22)
+
+
+### Features
+
+* **selection:** compare engine model and quantization options for user goals ([#24](https://github.com/youpi0214/local-llm-lab/issues/24)) ([4d60b94](https://github.com/youpi0214/local-llm-lab/commit/4d60b9456d1b86907a863692087aee5830023578))
+* **selection:** discover local engines and model artifacts ([#26](https://github.com/youpi0214/local-llm-lab/issues/26)) ([fd97c08](https://github.com/youpi0214/local-llm-lab/commit/fd97c08561d0187fbe8e9676f3b5726e844a87b9))
+
 ## [0.10.0](https://github.com/youpi0214/local-llm-lab/compare/v0.9.0...v0.10.0) (2026-12-22)
 
 
