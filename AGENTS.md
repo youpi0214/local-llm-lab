@@ -64,3 +64,7 @@ For a new study, run `python3 orchestrator/campaign.py prepare` before research 
 ## Code and privacy
 
 Keep functions focused on one operation. Use names that describe the data, blank lines between steps, and comments for invariants or recovery decisions. Run `python3 -m unittest discover -s tests -v` after changes. Never commit keys, private addresses, raw model responses, service logs, host inventories or campaign state.
+
+## Releases
+
+Follow [the release guide](docs/standards/releases.md). Leave version files, tags and generated release notes to Release Please. Do not add a Release-As footer, merge release PRs or change GitHub permissions without explicit maintainer authorization.

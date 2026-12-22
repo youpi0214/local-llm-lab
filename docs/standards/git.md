@@ -27,3 +27,5 @@ PATH="$tools/node_modules/.bin:$PATH" uv run --no-project --with ruff==0.14.10 \
 ```
 
 The tools may download dependencies. The quality script checks committed files in the current checkout, so check out the specified head first.
+
+See [the release guide](releases.md) for the automated version policy and the maintainer's merge step.

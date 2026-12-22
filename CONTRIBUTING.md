@@ -21,3 +21,7 @@ git diff --check
 Share only a manually reviewed summary if you choose to contribute. A useful report gives model and engine versions, accelerator class and memory tier, workload and sample count, prompt and output sizes, cache state, cold versus warm start, timing method, peak memory, correctness checks and failures. State which steps were actually measured and any reproduction limits. Never attach raw hardware inventories, addresses, device IDs, keys, private prompts, generated source, agent transcripts or service logs. Nothing is submitted automatically.
 
 Keep the original reference archive intact. Describe each independent change in a focused commit with its verification results. Ask before publishing or pushing.
+
+## Releases
+
+The [release workflow](docs/standards/releases.md) calculates the version from commits and prepares the changelog. Maintainers choose when to merge the release PR.
