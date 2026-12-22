@@ -111,6 +111,22 @@ A single pass provides limited evidence about repeatability or real project qual
 Reports are private and offline: `comparison.html` embeds its CSS, runs no
 scripts and loads no remote resources. Keep state and raw results out of Git.
 
+## Offline report demo
+
+Run from the repository root. Both commands use fixed synthetic inputs.
+They read no campaign files and contact no services.
+
+```sh
+python3 -B examples/report_demo.py
+python3 -B examples/report_demo.py --format html
+```
+
+The [sample Markdown](../examples/reports/standard.md) and
+[standalone HTML](../examples/reports/standard.html) show the same decision.
+A valid tool call can still select a wrong patch. The 160 tokens/s fixture
+fails the answer check, leaving the 140 tokens/s configuration first.
+Unknown timings stay blank or marked unknown.
+
 ## See also
 
 - [Recovery and handoff](recovery.md)

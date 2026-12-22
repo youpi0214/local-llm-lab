@@ -443,7 +443,7 @@ def html_report(mode: str, jobs: list[dict], facts: dict, skipped: int) -> str:
     )
     parts.append("".join(f"<li>{escape(note)}</li>" for note in MEASUREMENT_NOTES))
     parts.append("</ul></section>")
-    parts.extend(["</main>", "</body>", "</html>", ""])
+    parts.extend(["</main>", "</body>", "</html>"])
 
     return "\n".join(parts) + "\n"
 

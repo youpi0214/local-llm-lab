@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" role="img" aria-labelledby="title description">
+  <title id="title">Basalt historical 128K screen</title>
+  <desc id="description">Single synthetic task per configuration. NVFP4 with DFlash 2 led both decode speed and first-token latency. The full table follows in the benchmark guide.</desc>
+  <rect width="880" height="330" rx="16" fill="#101c2d"/>
+  <g font-family="system-ui, sans-serif" fill="#f4f7fc">
+    <text x="28" y="39" font-size="22" font-weight="600">Basalt · 128,000 uncached input tokens</text>
+    <g font-size="14" fill="#becde3">
+      <text x="28" y="75">CACHE / DRAFTER</text>
+      <text x="234" y="75">DECODE · TOKENS/S ↑</text>
+      <text x="593" y="75">FIRST TOKEN · SECONDS ↓</text>
+    </g>
+    <g transform="translate(28 109)" font-size="16">
+      <text y="6">INT8 · DFlash 2</text>
+      <rect x="206" y="-8" width="181.97" height="16" rx="4" fill="#58ddbf"/>
+      <text x="397.97" y="6">242.62</text>
+      <rect x="565" y="-8" width="185.22" height="16" rx="4" fill="#93baff"/>
+      <text x="760.22" y="6">8.82</text>
+    </g>
+    <g transform="translate(28 158)" font-size="16">
+      <text y="6">INT8 · MTP</text>
+      <rect x="206" y="-8" width="237.65" height="16" rx="4" fill="#58ddbf"/>
+      <text x="453.64" y="6">316.86</text>
+      <rect x="565" y="-8" width="168.21" height="16" rx="4" fill="#93baff"/>
+      <text x="743.21" y="6">8.01</text>
+    </g>
+    <g transform="translate(28 207)" font-size="16">
+      <text y="6">NVFP4 · MTP</text>
+      <rect x="206" y="-8" width="255.25" height="16" rx="4" fill="#58ddbf"/>
+      <text x="471.25" y="6">340.34</text>
+      <rect x="565" y="-8" width="151.20" height="16" rx="4" fill="#93baff"/>
+      <text x="726.20" y="6">7.20</text>
+    </g>
+    <g transform="translate(28 256)" font-size="16">
+      <text y="6">NVFP4 · DFlash 2</text>
+      <rect x="206" y="-8" width="259.52" height="16" rx="4" fill="#58ddbf"/>
+      <text x="475.52" y="6">346.03</text>
+      <rect x="565" y="-8" width="142.38" height="16" rx="4" fill="#93baff"/>
+      <text x="717.38" y="6">6.78</text>
+    </g>
+    <text x="28" y="307" font-size="14" fill="#becde3">Historical reference experiment · One run per setting · All four passed the task checks</text>
+  </g>
+</svg>

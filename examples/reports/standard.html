@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIMULATED Comparison report (standard mode)</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1a2233; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 {
+  font-size: 1.15rem;
+  margin: 32px 0 8px;
+  border-bottom: 2px solid #d7dbe3;
+  padding-bottom: 4px;
+}
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+p.meta, .muted { color: #5a6472; font-size: 0.9rem; }
+.table-wrap { overflow-x: auto; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 8px 0;
+  background: #fff;
+}
+caption { text-align: left; font-weight: 600; padding: 4px 0; }
+th, td { border: 1px solid #d7dbe3; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #eceef2; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:nth-child(even) { background: #f2f4f7; }
+.chip, .badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.chip.pass, .badge.pass { background: #d9f2e3; color: #0b6b3a; }
+.chip.fail, .badge.fail { background: #fbdcdc; color: #9c1c1c; }
+.chip.warn { background: #fdeecb; color: #8a5a00; }
+.chip.idle, .badge.unknown { background: #e3e6ea; color: #444c56; }
+ul.chart { list-style: none; margin: 8px 0; padding: 0; }
+ul.chart li {
+  display: grid;
+  grid-template-columns: 220px 1fr 130px;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+}
+.bar { background: #e3e6ea; border-radius: 4px; height: 14px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: #3b6ea5; border-radius: 4px 0 0 4px; }
+.bar-label { font-size: 0.85rem; overflow-wrap: anywhere; }
+.bar-value { font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 640px) { ul.chart li { grid-template-columns: 1fr; } }
+@media (prefers-color-scheme: dark) {
+  body { background: #14171c; color: #e6e9ee; }
+  h2 { border-color: #3a4150; }
+  table { background: #1c2129; }
+  th, td { border-color: #3a4150; }
+  th { background: #232936; }
+  tbody tr:nth-child(even) { background: #20252f; }
+  .chip.idle, .badge.unknown { background: #333a46; color: #cdd3db; }
+  .bar { background: #333a46; }
+  .bar > span { background: #6fa3d8; }
+  p.meta, .muted { color: #9aa3b0; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>SIMULATED Comparison report (standard mode)</h1>
+<p class="meta">Private static report from scheduler progress. No scripts, no remote resources.</p>
+<p class="meta">Scope: checks, decode throughput, first-token latency, elapsed time, input tokens, attempts, sampled peak memory and configuration.</p>
+<section aria-labelledby="summary"><h2 id="summary">Summary</h2><ul>
+<li>Jobs reported: 4</li><li>Passed: 3</li><li>Failed: 1</li><li>Blocked: 0</li><li>Out of memory: 0</li><li>Pending or running: 0</li><li>Run complete: yes</li>
+</ul></section>
+<section aria-labelledby="results"><h2 id="results">Results</h2>
+<div class="table-wrap"><table><caption>Measured results</caption><thead><tr><th scope="col">Job</th><th scope="col">Outcome</th><th scope="col">Case</th><th scope="col">KV cache</th><th scope="col">Drafter</th><th scope="col" class="num">Attempts</th><th scope="col">Checks passed</th><th scope="col" class="num">Decode (tok/s)</th><th scope="col" class="num">First token (s)</th><th scope="col" class="num">Elapsed (s)</th><th scope="col" class="num">Input (tokens)</th><th scope="col" class="num">Peak RAM (MiB)</th><th scope="col" class="num">Peak VRAM (MiB)</th></tr></thead><tbody><tr><th scope="row">basalt-128k-int8-dflash2</th><td><span class="chip pass">done</span></td><td>0</td><td>int8</td><td>dflash2</td><td class="num">1</td><td>7/7</td><td class="num">100.00</td><td class="num">unknown</td><td class="num">unknown</td><td class="num">128000</td><td class="num">24000</td><td class="num">15000</td></tr><tr><th scope="row">basalt-128k-int8-mtp</th><td><span class="chip pass">done</span></td><td>0</td><td>int8</td><td>mtp</td><td class="num">1</td><td>7/7</td><td class="num">120.00</td><td class="num">unknown</td><td class="num">unknown</td><td class="num">128000</td><td class="num">23000</td><td class="num">14800</td></tr><tr><th scope="row">basalt-128k-nvfp4-dflash2</th><td><span class="chip fail">failed checks</span></td><td>0</td><td>nvfp4</td><td>dflash2</td><td class="num">1</td><td>6/7</td><td class="num">160.00</td><td class="num">unknown</td><td class="num">unknown</td><td class="num">128000</td><td class="num">22000</td><td class="num">13600</td></tr><tr><th scope="row">basalt-128k-nvfp4-mtp</th><td><span class="chip pass">done</span></td><td>0</td><td>nvfp4</td><td>mtp</td><td class="num">1</td><td>7/7</td><td class="num">140.00</td><td class="num">unknown</td><td class="num">unknown</td><td class="num">128000</td><td class="num">21000</td><td class="num">13200</td></tr></tbody></table></div>
+</section>
+<section aria-labelledby="failures"><h2 id="failures">Failures and blockers</h2><ul>
+<li>basalt-128k-nvfp4-dflash2: completed; quality checks failed; failed checks: answer; measured passing alternatives (same workload): basalt-128k-int8-dflash2, basalt-128k-int8-mtp, basalt-128k-nvfp4-mtp</li>
+</ul></section>
+<section aria-labelledby="stability"><h2 id="stability">Stability</h2><ul>
+<li>basalt-128k-int8-dflash2: first attempt; checks passed 7/7.</li><li>basalt-128k-int8-mtp: first attempt; checks passed 7/7.</li><li>basalt-128k-nvfp4-dflash2: first attempt; checks passed 6/7.</li><li>basalt-128k-nvfp4-mtp: first attempt; checks passed 7/7.</li>
+</ul></section>
+<section aria-labelledby="decisions"><h2 id="decisions">Passing alternatives</h2><ul>
+<li>128K (case-0): winner basalt-128k-nvfp4-mtp at 140.00 tok/s decode.</li>
+</ul></section>
+<section aria-labelledby="charts"><h2 id="charts">Measured charts</h2><h3>Decode throughput (tokens per second)</h3><ul class="chart"><li><span class="bar-label">basalt-128k-int8-dflash2</span><span class="bar" aria-hidden="true"><span style="width:62.5%"></span></span><span class="bar-value">100.00 tok/s</span></li><li><span class="bar-label">basalt-128k-int8-mtp</span><span class="bar" aria-hidden="true"><span style="width:75.0%"></span></span><span class="bar-value">120.00 tok/s</span></li><li><span class="bar-label">basalt-128k-nvfp4-dflash2</span><span class="bar" aria-hidden="true"><span style="width:100.0%"></span></span><span class="bar-value">160.00 tok/s</span></li><li><span class="bar-label">basalt-128k-nvfp4-mtp</span><span class="bar" aria-hidden="true"><span style="width:87.5%"></span></span><span class="bar-value">140.00 tok/s</span></li></ul><h3>Sampled peak memory (RAM, system-wide)</h3><ul class="chart"><li><span class="bar-label">basalt-128k-int8-dflash2</span><span class="bar" aria-hidden="true"><span style="width:100.0%"></span></span><span class="bar-value">24000 MiB</span></li><li><span class="bar-label">basalt-128k-int8-mtp</span><span class="bar" aria-hidden="true"><span style="width:95.8%"></span></span><span class="bar-value">23000 MiB</span></li><li><span class="bar-label">basalt-128k-nvfp4-dflash2</span><span class="bar" aria-hidden="true"><span style="width:91.7%"></span></span><span class="bar-value">22000 MiB</span></li><li><span class="bar-label">basalt-128k-nvfp4-mtp</span><span class="bar" aria-hidden="true"><span style="width:87.5%"></span></span><span class="bar-value">21000 MiB</span></li></ul><h3>Sampled peak memory (GPU 0 VRAM, system-wide)</h3><ul class="chart"><li><span class="bar-label">basalt-128k-int8-dflash2</span><span class="bar" aria-hidden="true"><span style="width:100.0%"></span></span><span class="bar-value">15000 MiB</span></li><li><span class="bar-label">basalt-128k-int8-mtp</span><span class="bar" aria-hidden="true"><span style="width:98.7%"></span></span><span class="bar-value">14800 MiB</span></li><li><span class="bar-label">basalt-128k-nvfp4-dflash2</span><span class="bar" aria-hidden="true"><span style="width:90.7%"></span></span><span class="bar-value">13600 MiB</span></li><li><span class="bar-label">basalt-128k-nvfp4-mtp</span><span class="bar" aria-hidden="true"><span style="width:88.0%"></span></span><span class="bar-value">13200 MiB</span></li></ul></section>
+<section aria-labelledby="checks"><h2 id="checks">Check detail</h2>
+<div class="table-wrap"><table><caption>Per-check results (built-in checks only)</caption><thead><tr><th scope="col">Job</th><th scope="col">complete</th><th scope="col">reasoning</th><th scope="col">tool</th><th scope="col">answer</th><th scope="col">cold</th><th scope="col">context</th><th scope="col">measured</th></tr></thead><tbody><tr><th scope="row">basalt-128k-int8-dflash2</th><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td></tr><tr><th scope="row">basalt-128k-int8-mtp</th><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td></tr><tr><th scope="row">basalt-128k-nvfp4-dflash2</th><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge fail">Fail</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td></tr><tr><th scope="row">basalt-128k-nvfp4-mtp</th><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td><td><span class="badge pass">Pass</span></td></tr></tbody></table></div>
+</section>
+<section aria-labelledby="measurement"><h2 id="measurement">Measured values, estimates and unknowns</h2><ul>
+<li>Job counts reflect scheduler status. Memory peaks are sampled system-wide and can miss short spikes.</li><li>No planner estimates are included.</li><li>unknown marks a metric that was not measured, absent or invalid; it is never zero.</li><li>Stability uses attempt counts and pass counts only; no success rate is computed.</li>
+</ul></section>
+</main>
+</body>
+</html>
