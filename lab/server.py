@@ -233,6 +233,9 @@ class Server:
         with (self.state / "lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
+            if (self.state / "migration/plan.json").exists():
+                raise ValueError("Managed runtime staged. Use lab.runtime for transitions")
+
             if self.record.exists():
                 record = checked_json(self.record)
 
