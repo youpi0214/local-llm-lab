@@ -1,6 +1,7 @@
 """Screen execution profiles and compare only evidence from matching tasks."""
 
 import math
+import re
 from pathlib import Path
 
 from .planner import catalog, screen
@@ -61,7 +62,20 @@ def validate_profile(model: dict) -> None:
         raise ValueError("Hybrid memory uses a separate profile")
 
     for backend in backends:
-        for key, value in BACKENDS[backend].items():
+        if not isinstance(backend, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", backend):
+            raise ValueError("Use a backend identifier")
+
+        if backend not in BACKENDS:
+            pool = model.get("memory_pool")
+            rules = model["requirements"]
+            if pool not in ("system", "dedicated") or not {"os", "arch"} <= rules.keys():
+                raise ValueError(
+                    "New backends require a memory pool, operating system and architecture"
+                )
+            if pool == "dedicated" and not rules.get("gpu_vendor"):
+                raise ValueError("Dedicated backends need a GPU vendor")
+
+        for key, value in BACKENDS.get(backend, {}).items():
             if model["requirements"].get(key, value) != value:
                 raise ValueError("Conflicting backend requirements")
 
@@ -118,12 +132,14 @@ def capacity(model: dict, backend: str, goals: dict) -> tuple[dict, int]:
 
     total = (goals["context"] + OUTPUT_RESERVE_TOKENS) * goals["concurrency"]
     footprint = model["base_mib"] + math.ceil(total * model["kv_kib"] / 1024)
-    requirements = {**model["requirements"], **BACKENDS[backend]}
+    requirements = {**model["requirements"], **BACKENDS.get(backend, {})}
 
     if backend == "hybrid":
         return requirements, footprint + requirements["vram_mib"]
 
-    if backend in ("cuda", "vulkan"):
+    if backend in ("cuda", "vulkan") or (
+        backend not in BACKENDS and model["memory_pool"] == "dedicated"
+    ):
         requirements["vram_mib"] = max(requirements.get("vram_mib", 0), footprint)
         system = 8192
     else:
@@ -195,6 +211,12 @@ def compare(host: dict, models: list[dict], goals: dict, observations: dict) -> 
             if goals.get("backend") and goals["backend"] != backend:
                 check["conflicts"].append("backend")
 
+            if goals.get("engine") and goals["engine"].casefold() != model["engine"].casefold():
+                check["conflicts"].append("engine")
+
+            if goals.get("installed_only") and not model.get("detected"):
+                check["unknown"].append("engine_installation")
+
             row = metrics.pop(key, None)
             constraints(model, goals, row, check)
 
@@ -203,6 +225,8 @@ def compare(host: dict, models: list[dict], goals: dict, observations: dict) -> 
                 continue
 
             check.update(
+                origin=model.get("origin", "catalog"),
+                engine_detected=model.get("detected", False),
                 model=model["model"],
                 quantization=model["quantization"],
                 backend=backend,
