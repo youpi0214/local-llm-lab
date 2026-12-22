@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -238,7 +239,18 @@ def check_client(executable: str, home: Path) -> None:
     if config.read_bytes() != original or client.plugin.exists():
         raise RuntimeError("Rollback did not restore the original client")
 
-    print("OpenCode CLI, ACP v1 initialize, session/new and rollback passed.")
+
+def cleanup(profile: tempfile.TemporaryDirectory) -> None:
+    """Allow Windows to release native libraries after OpenCode exits."""
+
+    for attempt in range(11):
+        try:
+            profile.cleanup()
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt == 10:
+                raise
+            time.sleep(0.5)
 
 
 def main() -> None:
@@ -255,8 +267,13 @@ def main() -> None:
         )
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            with tempfile.TemporaryDirectory(prefix="lab-client-") as temporary:
-                check_client(binary, Path(temporary).resolve())
+            profile = tempfile.TemporaryDirectory(prefix="lab-client-")
+            try:
+                check_client(binary, Path(profile.name).resolve())
+            finally:
+                cleanup(profile)
+
+            print("OpenCode terminal, ACP prompt, rollback and cleanup passed.")
         finally:
             server.shutdown()
 
