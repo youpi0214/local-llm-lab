@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/youpi0214/local-llm-lab/compare/v0.9.0...v0.10.0) (2026-12-22)
+
+
+### Features
+
+* **update:** stage verified releases and automate compatible client patches ([#22](https://github.com/youpi0214/local-llm-lab/issues/22)) ([bf0afdf](https://github.com/youpi0214/local-llm-lab/commit/bf0afdf1a2246c26177935544ddfad3d0b36b6b8))
+
 ## [0.9.0](https://github.com/youpi0214/local-llm-lab/compare/v0.8.0...v0.9.0) (2026-12-22)
 
 
