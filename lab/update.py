@@ -59,6 +59,8 @@ def run(client: Client, action: str) -> None:
         print("Latest stable tag", "v" + latest)
         if version_key(latest) > version_key(target):
             print("Newer checkout available. Follow docs/updates.md before applying.")
+        if installed and version_key(latest) > version_key(installed):
+            print("Newer toolkit available for this client. Preview from the selected release.")
         return
 
     if not previous:

@@ -21,10 +21,12 @@ MARKER = "Hybrid consultation."
 def version_key(version: str) -> tuple[int, ...]:
     """Compare stable release numbers numerically."""
 
-    if not isinstance(version, str) or not re.fullmatch(
-        r"(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2}", version
-    ):
+    if not isinstance(version, str) or len(version.split(".")) != 3:
         raise ValueError("Expected a stable major.minor.patch version")
+
+    for part in version.split("."):
+        if not re.fullmatch(r"0|[1-9][0-9]{0,8}", part):
+            raise ValueError("Invalid release number")
 
     return tuple(map(int, version.split(".")))
 
@@ -204,6 +206,11 @@ class Client:
         """Verify all backup hashes before restoring any files."""
 
         backup = self.state / record["backup"]
+        if (
+            "previous_hash" in record
+            and digest(backup / "previous.json") != record["previous_hash"]
+        ):
+            raise ValueError("Previous deployment record failed verification")
 
         for key in self.paths:
             if record["before"][key] and digest(backup / key) != record["before"][key]:
@@ -248,7 +255,11 @@ class Client:
             instructions=instructions,
             version=version,
             operation=operation,
+            previous_hash=digest(self.manifest),
         )
+
+        if digest(backup / "previous.json") != record["previous_hash"]:
+            raise ValueError("Deployment record changed during backup")
 
         if self.hashes() != before:
             raise ValueError("Settings changed during backup")

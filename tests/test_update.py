@@ -100,6 +100,19 @@ class ClientUpdates(unittest.TestCase):
         self.assertEqual(before, self.client.current())
         self.assertEqual(json.loads(settings.read_text()), {"mode": "manual"})
 
+    def test_corrupt_previous_receipt_blocks_rollback_before_writes(self) -> None:
+        self.install()
+        update.run(self.client, "apply")
+        record = self.client.current()
+        backup = self.client.state / record["backup"]
+        (backup / "previous.json").unlink()
+
+        with self.assertRaisesRegex(ValueError, "failed verification"):
+            update.run(self.client, "rollback")
+
+        self.assertEqual(record, self.client.current())
+        self.assertEqual(record["after"], self.client.hashes())
+
     def test_stable_tags_are_sorted_numerically(self) -> None:
         with patch.object(update.subprocess, "run") as git:
             git.return_value.stdout = "".join(
