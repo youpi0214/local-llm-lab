@@ -26,8 +26,17 @@ DEFAULT_TOOLS: tuple[str, ...] = (
     "python3",
     "pip",
     "git",
-    "opencode", "zed", "zeditor", "ollama", "llama-server", "uv",
-    "tailscale", "podman", "docker", "node", "systemctl",
+    "opencode",
+    "zed",
+    "zeditor",
+    "ollama",
+    "llama-server",
+    "uv",
+    "tailscale",
+    "podman",
+    "docker",
+    "node",
+    "systemctl",
     "nvidia-smi",
 )
 
@@ -165,7 +174,7 @@ def _nvidia_gpus() -> list[dict]:
     return gpus
 
 
-def _drm_gpus():
+def _drm_gpus() -> list[dict]:
     """Probe PCI vendor codes without copying device paths or serials."""
     vendors = {"0x8086": "Intel", "0x1002": "AMD", "0x10de": "NVIDIA"}
     result = []
@@ -174,8 +183,14 @@ def _drm_gpus():
         vendor = vendors.get((_read_text(device + "vendor") or "").strip().lower())
         if vendor:
             raw = (_read_text(device + "mem_info_vram_total") or "").strip()
-            result.append(dict(vendor=vendor, name=None, compute_cap=None,
-                               vram_mib=int(raw) // _MIB if raw.isdecimal() else None))
+            result.append(
+                dict(
+                    vendor=vendor,
+                    name=None,
+                    compute_cap=None,
+                    vram_mib=int(raw) // _MIB if raw.isdecimal() else None,
+                )
+            )
     return result
 
 

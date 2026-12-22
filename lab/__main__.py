@@ -1,11 +1,14 @@
 """Local LLM Lab. Inspect locally without installing software or contacting providers."""
+
 import argparse
 import json
+
 from .discovery import discover
 from .planner import CATALOG, catalog, plan
 
 
-def main():
+def main() -> None:
+    """Print a read-only report for the chosen action."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["discover", "plan", "catalog"])
     parser.add_argument("--profile", choices=["single", "server", "client"], default="single")
