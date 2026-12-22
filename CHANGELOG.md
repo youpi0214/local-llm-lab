@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/youpi0214/local-llm-lab/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### Features
+
+* **adapters:** add versioned model, engine and client adapters with runnable demos ([#16](https://github.com/youpi0214/local-llm-lab/issues/16)) ([cc9244d](https://github.com/youpi0214/local-llm-lab/commit/cc9244dce62430c7119fe2d73c6ccec3cc691887))
+
 ## [0.6.0](https://github.com/youpi0214/local-llm-lab/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
