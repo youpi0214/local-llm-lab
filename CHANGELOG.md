@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/youpi0214/local-llm-lab/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* **planner:** rank hardware matches by workload, memory and context ([#12](https://github.com/youpi0214/local-llm-lab/issues/12)) ([64021cb](https://github.com/youpi0214/local-llm-lab/commit/64021cb8d33aeb4cbf84002bbb6c8a9c93ba29bd))
+
 ## [0.4.0](https://github.com/youpi0214/local-llm-lab/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
