@@ -149,6 +149,8 @@ python3 -B -m lab.choose --inspect --no-bundled --command my-runner --model-dir 
   to include offline examples too. Source labels describe provenance only.
   The comparison itself performs no web research or installations.
 
+With two or more eligible local services, offer a [private comparison](comparisons.md) before recommending a change.
+
 ## Catalog schema
 
 A catalog is a schema-1 JSON object with a `models` array. Every entry needs the following fields.

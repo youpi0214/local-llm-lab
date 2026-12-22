@@ -1,0 +1,13 @@
+{
+  "candidates": [
+    {"id": "llama.cpp/qwen3-4b-q4_k_m/cpu", "model": "demo-a", "port": 8101},
+    {"id": "llama.cpp/qwen3-4b-q8_0/cpu", "model": "demo-b", "port": 8102}
+  ],
+  "cases": [
+    {"prompt": "Return just the largest integer in [9, 31, 7].", "expected": "31"},
+    {"prompt": "Return only the uppercase form of apple.", "expected": "APPLE"}
+  ],
+  "repeats": 2,
+  "seconds": 90,
+  "max_tokens": 32
+}

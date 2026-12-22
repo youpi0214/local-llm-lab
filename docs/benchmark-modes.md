@@ -5,6 +5,8 @@ Choose the smallest test that answers your question. Use Linux with Python
 at the same path. A plan can execute local code. Inspect it before starting.
 Start with `python3 -B orchestrator/campaign.py preview`.
 
+To compare existing shortlisted models independently of the reference campaign, use the [comparison guide](comparisons.md).
+
 ## Modes
 
 | Mode | What it does |
