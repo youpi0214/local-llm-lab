@@ -18,6 +18,26 @@ FILES = ("index.ts", "provider.mjs", "router.mjs")
 MARKER = "Hybrid consultation."
 
 
+def version_key(version: str) -> tuple[int, ...]:
+    """Compare stable release numbers numerically."""
+
+    if not isinstance(version, str) or not re.fullmatch(
+        r"(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2}", version
+    ):
+        raise ValueError("Expected a stable major.minor.patch version")
+
+    return tuple(map(int, version.split(".")))
+
+
+def checkout_version() -> str:
+    """Read the toolkit version bundled with this checkout."""
+
+    version = (ROOT / "version.txt").read_text(encoding="ascii").strip()
+    version_key(version)
+
+    return version
+
+
 def encoded(data: dict) -> bytes:
     """Serialize settings with stable indentation and a final newline."""
 
@@ -205,7 +225,9 @@ class Client:
         if self.plugin.exists() and not any(self.plugin.iterdir()):
             self.plugin.rmdir()
 
-    def _backup(self, before: dict, after: dict, instructions: str) -> dict:
+    def _backup(
+        self, before: dict, after: dict, instructions: str, version: str, operation: str
+    ) -> dict:
         backup = self.state / str(time.time_ns())
         backup.mkdir(parents=True, mode=0o700)
         modes = {}
@@ -219,7 +241,13 @@ class Client:
             shutil.copyfile(self.manifest, backup / "previous.json")
 
         record = dict(
-            before=before, after=after, modes=modes, backup=backup.name, instructions=instructions
+            before=before,
+            after=after,
+            modes=modes,
+            backup=backup.name,
+            instructions=instructions,
+            version=version,
+            operation=operation,
         )
 
         if self.hashes() != before:
@@ -229,26 +257,39 @@ class Client:
 
         return record
 
-    def deploy(self, apply: bool = False, adopt: bool = False) -> None:
+    def deploy(self, apply: bool = False, adopt: bool = False, *, update: bool = False) -> None:
         """Preview changes or apply them with rollback on failure."""
 
+        previous = self.current()
+        version = checkout_version()
+        installed = previous.get("version") if previous else None
+
+        if installed is not None and version_key(installed) > version_key(version):
+            raise ValueError("Refusing downgrade. Use a verified rollback.")
+
         before = self.hashes()
+        if update and (not previous or previous["after"] != before):
+            raise ValueError("Update requires an intact managed installation")
+
         wanted, instructions = self.desired(adopt)
         after = {key: hashlib.sha256(value).hexdigest() for key, value in wanted.items()}
         changes = [key for key in wanted if before[key] != after[key]]
         print("Changes", ", ".join(changes) or "none")
 
-        if not apply:
+        record_version = update and installed != version
+        if record_version and not changes:
+            print("Only the managed version record will change.")
+
+        if not apply or (
+            not changes and previous and not record_version and not self.drift(previous)
+        ):
             return
 
-        previous = self.current()
-
-        if not changes and previous and not self.drift(previous):
-            return
         if (self.home / ".local/state/oc-hybrid/running").exists():
             raise ValueError("Wait for the active consultation")
 
-        record = self._backup(before, after, instructions)
+        operation = "update" if update else "install"
+        record = self._backup(before, after, instructions, version, operation)
 
         try:
             for key in changes:

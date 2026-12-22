@@ -7,7 +7,7 @@
 [![Latest release](https://img.shields.io/github/v/release/youpi0214/local-llm-lab)](https://github.com/youpi0214/local-llm-lab/releases)
 [![Tests on main](https://github.com/youpi0214/local-llm-lab/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/youpi0214/local-llm-lab/actions/workflows/tests.yml)
 
-[Get started](#start-with-your-own-agent) · [Compatibility](#what-can-my-machine-run) · [Guides](#find-your-starting-point) · [Benchmarks](docs/benchmark-modes.md) · [Contribute](CONTRIBUTING.md)
+[Get started](#start-with-your-own-agent) · [Compatibility](#what-can-my-machine-run) · [Guides](#find-your-starting-point) · [Benchmarks](docs/benchmark-modes.md) · [Update](docs/updates.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 

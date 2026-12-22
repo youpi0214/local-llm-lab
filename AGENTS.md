@@ -18,6 +18,8 @@ For coding evaluations, start with [offline controls](docs/evaluations.md). Dist
 
 ## Guided setup and existing deployments
 
+For a release upgrade follow [managed updates](docs/updates.md). Compare versions, preserve the previous checkout, preview from the chosen release and agree on recovery before applying. Keep service migrations separate.
+
 For a [hardware recommendation](docs/recommendations.md), agree on machine role, workload, input tokens and priority. Run `python3 -B -m lab recommend` with those choices on the inference host. Explain the shortlist and exclusions. Treat historical memory comparisons as estimates. Label simulated results explicitly. When the catalog has no match, discuss smaller workloads or another reviewed profile before recommending an installation.
 
 For a running Basalt server, verify the private profile with `python3 -B -m lab.deploy server`. If the owner wants service management, follow [linked service adoption](docs/deployments.md#adopt-a-linked-basalt-service). Run preview first. Explain which links will change, what stays in the original directory and how to roll back. Confirm authorization before adoption. Preserve the original runtime and settings. Stop on drift. Never run the fresh installer over a working deployment.
