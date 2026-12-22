@@ -97,7 +97,7 @@ export function observe(task, policy, tool, input, output, error = false) {
     return
 
   if (
-    /not found|no such file|EAI_AGAIN|ENOTFOUND|ECONN|permission denied|network|no module named|timed? ?output|missing dependency|could not resolve|unauthorized|rate limit|no tests (ran|found)|output of memory|offline|connection refused/i.test(
+    /not found|no such file|EAI_AGAIN|ENOTFOUND|ECONN|permission denied|network|no module named|timed? ?out(?:put)?|missing dependency|could not resolve|unauthorized|rate limit|no tests (ran|found)|out(?:put)? of memory|cannot allocate memory|offline|connection refused/i.test(
       output,
     )
   ) {
@@ -267,4 +267,36 @@ export function route(task, policy, handoff) {
     return { stop: "oversize; shorten evidence without losing constraints" }
 
   return { level, key, prompt, reason: task.need ? task.reason : handoff.reason }
+}
+
+/** Return a deferral reason when the configured shared-account reserve cannot be verified. */
+export function reserveReason(policy, account, now) {
+  const reserve = policy.reservePercent
+
+  if (reserve === undefined || reserve === 0) return null
+  if (!Number.isInteger(reserve) || reserve < 1 || reserve > 100) return "reserve-config"
+
+  const age = now - account?.fetchedAtMs
+  const windows = account?.limits
+
+  if (
+    !Number.isFinite(age) ||
+    age < 0 ||
+    age > 300000 ||
+    !Array.isArray(windows) ||
+    !windows.length
+  )
+    return "usage-unknown"
+
+  for (const window of windows) {
+    const reset = Date.parse(window?.resetsAt)
+    const used = window?.percent
+
+    if (!Number.isFinite(reset) || reset <= now || !Number.isFinite(used) || used < 0 || used > 1)
+      return "usage-unknown"
+
+    if (used >= (100 - reserve) / 100) return "usage-reserve"
+  }
+
+  return null
 }

@@ -66,3 +66,15 @@ class HybridCliTests(unittest.TestCase):
         self.assertIn("Replies 1 / 2 observed passing validation after advice 1", output)
         self.assertIn("Handoff bytes attempted 200", output)
         self.assertIn("{'input': 5}", output)
+
+    def test_validation_counts_each_advised_turn_once(self) -> None:
+        reply = dict(event="returned", status="ok", task="a")
+        finish = dict(event="finish", task="a", calls=2, pending=False, validation="pass")
+        deferred = dict(event="deferred", why="usage-reserve")
+        events = [reply, reply, finish, deferred]
+        (self.state / "events.jsonl").write_text("\n".join(map(json.dumps, events)))
+
+        output = self.invoke("stats")
+
+        self.assertIn("with advice {'pass': 1}", output)
+        self.assertIn("Deferrals {'usage-reserve': 1}", output)

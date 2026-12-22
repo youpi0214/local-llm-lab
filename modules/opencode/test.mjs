@@ -10,7 +10,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { start, observe, route, unsafe, restricted } from "./plugin/router.mjs"
+import { start, observe, route, unsafe, restricted, reserveReason } from "./plugin/router.mjs"
 import { consult } from "./plugin/provider.mjs"
 
 // Keep test credentials and the mock provider independent of shell settings.
@@ -404,4 +404,93 @@ test("aborting an in-flight consultation releases the lock without global outage
   assert.match(response.content, /cancelled/)
   assert(!existsSync(join(state, "running")))
   assert(!existsSync(join(state, "cooldown")))
+})
+
+test("timeouts and memory exhaustion stay local", () => {
+  const t = start("Fix build", p)
+
+  for (const output of ["FAIL out of memory", "FAIL timed out", "FAIL timeout"]) {
+    edit(t, output)
+    run(t, output)
+
+    assert.equal(t.validation, "environment")
+    assert.equal(t.need, null)
+  }
+})
+
+test("optional reserve checks every fresh usage window", () => {
+  const now = Date.now()
+  const settings = { ...p, reservePercent: 10 }
+  const meter = {
+    fetchedAtMs: now,
+    limits: [{ percent: 0.15, resetsAt: new Date(now + 600000).toISOString() }],
+  }
+
+  assert.equal(reserveReason(p, null, now), null)
+  assert.equal(reserveReason(settings, meter, now), null)
+  assert.equal(reserveReason(settings, meter, now + 301000), "usage-unknown")
+  assert.equal(reserveReason(settings, null, now), "usage-unknown")
+
+  meter.limits.push({ ...meter.limits[0], percent: 0.9 })
+  assert.equal(reserveReason(settings, meter, now), "usage-reserve")
+})
+
+test("missing meter defers before an OAuth request and releases the lock", async () => {
+  const before = sent.length
+  writeFileSync(policy, JSON.stringify({ ...p, reservePercent: 10 }))
+  try {
+    const result = await tool.execute(x, await begin("[sol] bounded", "reserve"))
+
+    assert.match(result.content, /usage-unknown/)
+    assert.equal(sent.length, before)
+    assert(!existsSync(join(d, ".local/state/oc-hybrid/running")))
+  } finally {
+    writeFileSync(policy, JSON.stringify(p))
+  }
+})
+
+test("two failed fixes trigger Sol, unresolved advice escalates, and the primary validates", async () => {
+  const e = await begin("fix a broken pagination function", "pagination")
+  const before = sent.length
+
+  async function attempt(code, output) {
+    await h["execute.after"]({
+      ...e,
+      tool: "edit",
+      input: { filePath: "src/pages.ts", newString: code },
+      status: "completed",
+      result: { content: "ok" },
+    })
+    await h["execute.after"]({
+      ...e,
+      tool: "shell",
+      input: { command: "npm test" },
+      status: "completed",
+      result: { content: output },
+    })
+  }
+
+  await attempt("floor", "AssertionError: expected 2 got 1")
+  await attempt("round", "AssertionError: expected 2 got 1")
+  status = "unresolved"
+  await tool.execute({ ...x, reason: "blocked" }, e)
+  status = "ok"
+  await tool.execute({ ...x, reason: "unresolved", question: "Handle partial pages?" }, e)
+  await attempt("ceil", "3 passed")
+  await h["experimental.idle"](e)
+
+  const rows = readFileSync(join(d, ".local/state/oc-hybrid/events.jsonl"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+  assert.deepEqual(
+    sent.slice(before).map((q) => q.model.id),
+    [p.sol.id, p.astra.id],
+  )
+  assert.equal(rows.at(-1).resolved, true)
+  assert.equal(rows.at(-1).session.length, 16)
+  assert.equal(
+    rows.filter((row) => row.session === rows.at(-1).session && row.event === "attempt")[0].reason,
+    "failures",
+  )
 })

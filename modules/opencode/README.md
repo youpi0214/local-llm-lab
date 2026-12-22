@@ -52,3 +52,11 @@ Use a repository-root `.opencode-local-only` marker to block this tool for a pro
 The local event file at `~/.local/state/oc-hybrid/events.jsonl` records routing metadata and measured primary token counts when available. Statistics count finished turns, attempted consultations, returned advice and later observed passing checks. Tests outside the agent can be invisible. Stateless generation returns no exact frontier usage or served-model echo. Cached Omarchy account meters, if present, include other applications. No telemetry is uploaded.
 
 Run `node test.mjs` from this folder for offline SDK doubles and routing tests. Test a real account only with explicit permission and synthetic content. Verify the experimental generation and idle hook interfaces on OpenCode upgrades.
+
+## Optional subscription reserve
+
+Set `reservePercent` in the private hybrid policy to an integer from 1 to 100 to defer consultations when any measured usage window reaches the requested reserve. For example, 10 defers at 90% used. Omitting the field or using zero disables the check. This is a personal budget preference and does not change the provider allowance.
+
+The guard supports the Omarchy shared Codex meter under `~/.cache/omarchy/agent-usage/`. Enable it only when the single cached account matches OpenCode. The meter includes other applications. An absent, ambiguous, invalid or older-than-five-minute reading defers the call when enabled. No credentials are read from the meter. The check runs before each request, including manual consultations and retries. Run `oc-hybrid stats` to see deferrals and observed validation results, then use `[resume]` with fresh evidence when the allowance is available.
+
+Events include a truncated session hash for matching the [coding evaluations](../../docs/evaluations.md). A finished turn with advice counts once even after several replies. Unknown validation means the plugin did not observe a conclusive check. Independent evaluation results are separate.
