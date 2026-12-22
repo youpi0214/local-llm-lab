@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/youpi0214/local-llm-lab/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* **benchmarks:** add optional benchmark modes and private comparison reports ([#14](https://github.com/youpi0214/local-llm-lab/issues/14)) ([2d8a976](https://github.com/youpi0214/local-llm-lab/commit/2d8a9766ed4ab2b1eaf1183d2dec26fe846ad511))
+
 ## [0.5.0](https://github.com/youpi0214/local-llm-lab/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
