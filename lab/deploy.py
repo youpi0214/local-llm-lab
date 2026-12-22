@@ -1,4 +1,5 @@
 """Manage the Linux OpenCode module and inspect existing server installations."""
+
 import argparse
 import hashlib
 import json
@@ -17,15 +18,18 @@ FILES = ("index.ts", "provider.mjs", "router.mjs")
 MARKER = "Hybrid consultation."
 
 
-def encoded(data):
+def encoded(data: dict) -> bytes:
+    """Serialize settings with stable indentation and a final newline."""
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
 
 
-def digest(path):
+def digest(path: Path) -> str | None:
+    """Return the file fingerprint or None for an absent file."""
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
-def atomic(path, data, mode=0o600):
+def atomic(path: Path, data: bytes, mode: int = 0o600) -> None:
+    """Replace a file using a temporary file in the same directory."""
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
         handle.write(data)
@@ -34,7 +38,8 @@ def atomic(path, data, mode=0o600):
     Path(handle.name).replace(path)
 
 
-def checked_json(path):
+def checked_json(path: Path) -> dict:
+    """Read a JSON object from disk."""
     value = json.loads(path.read_text())
     if not isinstance(value, dict):
         raise ValueError("Expected a JSON object")
@@ -42,57 +47,82 @@ def checked_json(path):
 
 
 class Client:
-    def __init__(self, home):
+    """Manage one OpenCode installation under the supplied home directory."""
+
+    def __init__(self, home: Path) -> None:
+        """Validate managed paths before any writes."""
         self.home = home
         self.state = home / ".local/state/local-llm-lab/opencode"
         self.manifest = self.state / "current.json"
         self.cfg = home / ".config/opencode"
         self.plugin = self.cfg / "plugins/hybrid"
         self.paths = {name: self.plugin / name for name in FILES}
-        self.paths.update(cli=home / ".local/bin/oc-hybrid",
-                          policy=self.cfg / "hybrid.json", config=self.cfg / "opencode.json")
+        self.paths.update(
+            cli=home / ".local/bin/oc-hybrid",
+            policy=self.cfg / "hybrid.json",
+            config=self.cfg / "opencode.json",
+        )
         for path in [self.state, *self.paths.values()]:
             if path.is_symlink() or not path.resolve().is_relative_to(home.resolve()):
                 raise ValueError("Review symlinked destinations manually")
 
-    def current(self):
+    def current(self) -> dict | None:
+        """Read the last deployment record if present."""
         return checked_json(self.manifest) if self.manifest.exists() else None
 
-    def hashes(self):
+    def hashes(self) -> dict[str, str | None]:
+        """Fingerprint the current managed files."""
         return {key: digest(path) for key, path in self.paths.items()}
 
-    def drift(self, record):
+    def drift(self, record: dict) -> list[str]:
+        """List files that changed after deployment."""
         return [key for key, value in self.hashes().items() if record["after"][key] != value]
 
-    def desired(self, adopt=False):
-        config = checked_json(self.paths["config"])
+    @staticmethod
+    def _primary(config: dict) -> dict:
         agent = config["default_agent"]
         main = config["agents"][agent]
         model = main["model"]
         provider, name = model.split("/", 1)
-        if (main.get("mode") != "primary" or config["model"] != model
-                or name not in config["providers"][provider]["models"]):
+        if (
+            main.get("mode") != "primary"
+            or config["model"] != model
+            or name not in config["providers"][provider]["models"]
+        ):
             raise ValueError("Verify the existing default primary and local provider first")
-        primary = dict(agent=agent, providerID=provider, id=name)
-        previous = self.current()
+        return dict(agent=agent, providerID=provider, id=name)
+
+    def _verify_installation(self, previous: dict | None, adopt: bool) -> None:
         if previous and set(self.drift(previous)) - {"policy"}:
             raise ValueError("Local changes detected. Inspect status before updating")
         if self.plugin.exists() and any(f.name not in FILES for f in self.plugin.iterdir()):
             raise ValueError("Unrecognized plugin directory contents")
         if not previous and any(path.exists() for k, path in self.paths.items() if k != "config"):
             if not adopt:
-                raise ValueError("Existing installation. Review and use --adopt for a verified predecessor")
+                raise ValueError(
+                    "Existing installation. Review and use --adopt for a verified predecessor"
+                )
             # Upgrade only an intact installation tracked by the earlier Framework installer.
             legacy = checked_json(self.home / ".local/state/oc-hybrid/installed.json")
-            if any(not path.is_file() or legacy.get(str(path)) != digest(path)
-                   for path in self.paths.values()):
+            if any(
+                not path.is_file() or legacy.get(str(path)) != digest(path)
+                for path in self.paths.values()
+            ):
                 raise ValueError("Cannot verify existing installation")
 
+    def _policy(self, primary: dict) -> dict:
         settings = self.paths["policy"]
         policy = checked_json(settings if settings.exists() else MODULE / "policy.json")
-        if policy.get("mode") not in ("local", "manual", "auto") or type(policy.get("available")) is not bool:
+        if (
+            policy.get("mode") not in ("local", "manual", "auto")
+            or type(policy.get("available")) is not bool
+        ):
             raise ValueError("Invalid consultation policy")
         policy["primary"] = primary
+        return policy
+
+    def _register_plugin(self, config: dict, previous: dict | None, adopt: bool) -> str:
+        main = config["agents"][config["default_agent"]]
         plugins = config.setdefault("plugins", [])
         if self.plugin.as_uri() not in plugins:
             plugins.append(self.plugin.as_uri())
@@ -101,16 +131,28 @@ class Client:
         if previous and prompt.endswith(previous["instructions"]):
             prompt = prompt.removesuffix(previous["instructions"])
         elif adopt and not previous and MARKER in prompt:
-            prompt = prompt[:prompt.index(MARKER)]
+            prompt = prompt[: prompt.index(MARKER)]
         elif MARKER in prompt:
             raise ValueError("Review pre-existing hybrid instructions")
         main["system"] = (prompt.rstrip() + "\n" + instructions).lstrip("\n")
+        return instructions
+
+    def desired(self, adopt: bool = False) -> tuple[dict[str, bytes], str]:
+        """Build the proposed files in memory after checking local ownership."""
+        config = checked_json(self.paths["config"])
+        primary = self._primary(config)
+        previous = self.current()
+        self._verify_installation(previous, adopt)
+        policy = self._policy(primary)
+        instructions = self._register_plugin(config, previous, adopt)
         wanted = {name: (MODULE / "plugin" / name).read_bytes() for name in FILES}
-        wanted.update(cli=(MODULE / "oc-hybrid").read_bytes(),
-                      policy=encoded(policy), config=encoded(config))
+        wanted.update(
+            cli=(MODULE / "oc-hybrid").read_bytes(), policy=encoded(policy), config=encoded(config)
+        )
         return wanted, instructions
 
-    def restore(self, record):
+    def restore(self, record: dict) -> None:
+        """Verify all backup hashes before restoring any files."""
         backup = self.state / record["backup"]
         for key in self.paths:
             if record["before"][key] and digest(backup / key) != record["before"][key]:
@@ -128,16 +170,7 @@ class Client:
         if self.plugin.exists() and not any(self.plugin.iterdir()):
             self.plugin.rmdir()
 
-    def deploy(self, apply=False, adopt=False):
-        before = self.hashes()
-        wanted, instructions = self.desired(adopt)
-        after = {key: hashlib.sha256(value).hexdigest() for key, value in wanted.items()}
-        changes = [key for key in wanted if before[key] != after[key]]
-        print("Changes", ", ".join(changes) or "none")
-        if not apply or (not changes and self.current() and not self.drift(self.current())):
-            return
-        if (self.home / ".local/state/oc-hybrid/running").exists():
-            raise ValueError("Wait for the active consultation")
+    def _backup(self, before: dict, after: dict, instructions: str) -> dict:
         backup = self.state / str(time.time_ns())
         backup.mkdir(parents=True, mode=0o700)
         modes = {}
@@ -147,11 +180,29 @@ class Client:
                 shutil.copyfile(path, backup / key)
         if self.manifest.exists():
             shutil.copyfile(self.manifest, backup / "previous.json")
-        record = dict(before=before, after=after, modes=modes,
-                      backup=backup.name, instructions=instructions)
+        record = dict(
+            before=before, after=after, modes=modes, backup=backup.name, instructions=instructions
+        )
         if self.hashes() != before:
             raise ValueError("Settings changed during backup")
         atomic(backup / "transaction.json", encoded(record))
+        return record
+
+    def deploy(self, apply: bool = False, adopt: bool = False) -> None:
+        """Preview changes or apply them with rollback on failure."""
+        before = self.hashes()
+        wanted, instructions = self.desired(adopt)
+        after = {key: hashlib.sha256(value).hexdigest() for key, value in wanted.items()}
+        changes = [key for key in wanted if before[key] != after[key]]
+        print("Changes", ", ".join(changes) or "none")
+        if not apply:
+            return
+        previous = self.current()
+        if not changes and previous and not self.drift(previous):
+            return
+        if (self.home / ".local/state/oc-hybrid/running").exists():
+            raise ValueError("Wait for the active consultation")
+        record = self._backup(before, after, instructions)
         try:
             for key in changes:
                 atomic(self.paths[key], wanted[key], 0o700 if key == "cli" else 0o600)
@@ -161,7 +212,8 @@ class Client:
             raise
         print("Installed. Run opencode reload when idle.")
 
-    def check(self, rollback=False):
+    def check(self, rollback: bool = False) -> None:
+        """Check for drift before previewing an update or restoring a backup."""
         record = self.current()
         if not record:
             raise ValueError("No managed installation")
@@ -178,12 +230,15 @@ class Client:
             self.deploy()
 
 
-def verify_server(profile):
+def verify_server(profile: Path) -> None:
+    """Check the requested user services and local Basalt endpoint."""
     # The private profile selects unit names and a key location, never a command or a remote URL.
     data = checked_json(profile)
     names = data["units"]
-    if not isinstance(names, list) or not names or not all(
-        re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@-]*[.]service", n) for n in names
+    if (
+        not isinstance(names, list)
+        or not names
+        or not all(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@-]*[.]service", n) for n in names)
     ):
         raise ValueError("Expected systemd user service names")
     for name in names:
@@ -191,15 +246,22 @@ def verify_server(profile):
     key = Path(data["key_file"]).expanduser()
     if not key.is_file() or key.stat().st_mode & 0o077:
         raise ValueError("Missing or insufficiently private service key")
-    subprocess.run([sys.executable, str(ROOT / "scripts/check.py"), "--key-file", str(key)],
-                   check=True, timeout=40, stderr=subprocess.DEVNULL)
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/check.py"), "--key-file", str(key)],
+        check=True,
+        timeout=40,
+        stderr=subprocess.DEVNULL,
+    )
 
 
-def main():
+def main() -> None:
+    """Dispatch a deployment or verification command."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["preview", "install", "status", "rollback", "server"])
     parser.add_argument("--adopt", action="store_true", help="Verify and import legacy client")
-    parser.add_argument("--profile", type=Path, default=Path.home() / ".config/local-llm-lab/server.json")
+    parser.add_argument(
+        "--profile", type=Path, default=Path.home() / ".config/local-llm-lab/server.json"
+    )
     args = parser.parse_args()
     os.umask(0o077)
     if args.action == "server":
