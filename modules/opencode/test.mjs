@@ -10,6 +10,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { start, observe, route, unsafe, restricted, reserveReason } from "./plugin/router.mjs"
 import { consult } from "./plugin/provider.mjs"
 
@@ -178,6 +179,7 @@ const ctx = {
 }
 const d = mkdtempSync(join(tmpdir(), "router-test-"))
 process.env.HOME = d
+process.env.USERPROFILE = d
 ctx.location = { directory: d, project: { directory: d } }
 mkdirSync(join(d, ".config/opencode"), { recursive: true })
 const policy = join(d, ".config/opencode/hybrid.json")
@@ -205,7 +207,7 @@ writeFileSync(
   ),
 )
 
-const plugin = (await import(join(d, "index.mjs"))).default
+const plugin = (await import(pathToFileURL(join(d, "index.mjs")).href)).default
 let tool,
   h = {},
   nudges = 0
@@ -493,4 +495,13 @@ test("two failed fixes trigger Sol, unresolved advice escalates, and the primary
     rows.filter((row) => row.session === rows.at(-1).session && row.event === "attempt")[0].reason,
     "failures",
   )
+})
+
+test("Windows paths preserve module boundaries and ignore private notes", () => {
+  const task = start("implement a change", p)
+  for (const filePath of ["src\\one\\a.ts", "src/two/b.ts", "src\\two\\c.ts", ".ai\\plan.txt"])
+    observe(task, p, "edit", { filePath }, "ok")
+
+  assert.equal(task.modules.length, 2)
+  assert.equal(task.edits.length, 3)
 })

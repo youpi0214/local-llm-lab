@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -244,6 +245,9 @@ def main() -> None:
     parser.add_argument("--mode", choices=["offline", "local", "hybrid"], default="offline")
     parser.add_argument("--case", choices=list(CASES))
     args = parser.parse_args()
+
+    if sys.platform != "linux":
+        sys.exit("Evaluation requires the Linux Bubblewrap sandbox. No client or model was called.")
 
     if args.mode == "hybrid" and not args.case:
         parser.error("Choose one --case per hybrid invocation")

@@ -60,7 +60,7 @@ Other models may still fit. [See how recommendations work](docs/recommendations.
 |---|---|---|
 | Live deployment | Linux x86-64, NVIDIA Blackwell sm_120 | Inference, clients and benchmark replay on the reference system |
 | Simulated hardware | Low VRAM, AMD, Apple silicon, CPU-only and reference fixtures | Planner decisions only |
-| Mocked discovery | Windows and macOS | Discovery logic only |
+| [Native client CI](docs/platforms.md) | Ubuntu, Windows and macOS | Discovery, install, terminal and ACP with synthetic replies, rollback |
 
 To see which profiles have runnable adapters, use `python3 -B -m lab adapters`.
 This checks the installed code without contacting a provider.

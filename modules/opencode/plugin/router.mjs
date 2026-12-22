@@ -64,7 +64,7 @@ export function start(text, policy) {
 export function observe(task, policy, tool, input, output, error = false) {
   if (!error && ["edit", "write", "patch", "apply_patch"].includes(tool)) {
     task.validation = "unknown"
-    const file = input.filePath || input.path || input.file || ""
+    const file = String(input.filePath || input.path || input.file || "").replaceAll("\\", "/")
 
     if (!/\.ai\/|\.md$/i.test(file)) {
       task.edits.push(hash(JSON.stringify(input)))

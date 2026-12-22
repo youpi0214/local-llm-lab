@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -180,6 +181,9 @@ def main() -> None:
     )
     parser.add_argument("--searxng", action="store_true", help="Prepare private search settings")
     args = parser.parse_args()
+
+    if sys.platform != "linux":
+        sys.exit("The Basalt installer needs Linux. Run python -m lab plan --profile client instead.")
 
     os.umask(0o077)
     DATA.mkdir(parents=True, exist_ok=True)

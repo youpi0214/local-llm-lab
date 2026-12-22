@@ -16,7 +16,7 @@ flowchart TD
   Astra --> Main
 ```
 
-For supported Linux clients use the [deployment manager](../../docs/deployments.md) for preview, backups and rollback. The manual instructions below describe the same file layout.
+For [Linux, macOS and Windows clients](../../docs/platforms.md) use the [deployment manager](../../docs/deployments.md) for preview, backups and rollback. The manual instructions below describe the same file layout.
 
 ## Before enabling
 

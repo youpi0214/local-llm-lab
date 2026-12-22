@@ -1,4 +1,5 @@
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,6 +61,15 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.config.read_text(), self.original)
         self.assertFalse(self.app.plugin.exists())
 
+    def test_restore_utf8_bom_and_line_endings(self) -> None:
+        contents = self.original.replace("Respect", "Café").encode("utf-8-sig") + b"\r\n"
+        self.config.write_bytes(contents)
+
+        self.app.deploy(True)
+        self.app.check(rollback=True)
+
+        self.assertEqual(self.config.read_bytes(), contents)
+
     def test_refuse_drift(self):
         self.app.deploy(True)
         self.config.write_text(self.original + "\n")
@@ -108,6 +118,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.config.read_text(), self.original)
         self.assertFalse(self.app.plugin.exists())
 
+    @unittest.skipUnless(sys.platform == "linux", "systemd server check")
     def test_server_profile(self):
         profile, key = self.home / "server.json", self.home / "key"
         key.write_text("fixture")

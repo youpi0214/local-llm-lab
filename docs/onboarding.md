@@ -30,7 +30,7 @@ Ask how much input the user needs, including tool results, and whether memory or
 - **incompatible** lists failed rules. A different GPU or OS may be a good fit for another engine. Skip the pinned installer and discuss an existing endpoint, another reviewed profile, or a separate experiment.
 - **research** means a simulated or planned profile has no established deployment path. A catalog entry alone never installs an engine.
 
-The current installer targets the [reference Linux server](reference-deployment.md#quick-start). Windows and macOS discovery have mocked tests. Linux falls back to DRM vendor detection if NVIDIA discovery fails. Shared memory is never counted as dedicated VRAM. Mixed GPU systems need manual review.
+The current installer targets the [reference Linux server](reference-deployment.md#quick-start). Use the [portable client guide](platforms.md) for native Windows, macOS and Linux checks. Run `python3 -m lab doctor` for local diagnostics. Review `python3 -m lab doctor --export` privately before sharing. Linux falls back to DRM vendor detection if NVIDIA discovery fails. Shared memory is never counted as dedicated VRAM. Mixed GPU systems need manual review.
 
 ## Agree on the smallest deployment
 

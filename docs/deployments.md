@@ -1,6 +1,6 @@
 # Manage an existing deployment
 
-Run from the project root on the machine you want to manage. The Python commands need no new dependencies. The manager targets Linux, OpenCode 2.6.6 JSON configuration and the bundled Basalt health check. It does not change network routes, download models, edit Zed, install a provider or restart services.
+Run from the project root on the machine you want to manage. The Python commands need no new dependencies. The [portable client](platforms.md) targets OpenCode 2.6.6 JSON configuration. Basalt health checks require Linux. It does not change network routes, download models, edit Zed, install a provider or restart services.
 
 ## Client
 
@@ -106,7 +106,7 @@ Run `python3 -m unittest discover -s tests -p test_server.py` for disposable fil
 |---|---|
 | Linux x86-64 discovery on client and server | Real Intel integrated client and NVIDIA server |
 | NVIDIA CSV, Intel and AMD fallback, missing utilities | Offline fixtures plus live Linux NVIDIA and Intel checks |
-| macOS and Windows discovery | Mocked platform tests only |
+| macOS and Windows clients | Native CI discovery, install, CLI, ACP and rollback with synthetic replies. GPU variants use fixtures. |
 | Basalt and Qwen4 | Reference deployment with an existing authenticated endpoint |
 | OpenCode local routing | Linux deployment, CLI and ACP protocol smoke tests |
 | Specialist routing | Offline SDK tests in this repository. The predecessor used real OAuth calls. No automatic frontier tests in CI. |

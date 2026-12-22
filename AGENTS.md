@@ -85,6 +85,8 @@ For a new study, run `python3 orchestrator/campaign.py prepare` before research 
 
 ## Code and privacy
 
+For client setup follow [the platform guide](docs/platforms.md). Keep raw doctor output private. Review the coarse export locally and ask before sharing it. Distinguish fixture responses from live inference and headless ACP from GUI tests.
+
 Keep functions focused on one operation. Use names that describe the data, blank lines between steps, and comments for invariants or recovery decisions. Run `python3 -m unittest discover -s tests -v` after changes. Never commit keys, private addresses, raw model responses, service logs, host inventories or campaign state.
 
 ## Releases

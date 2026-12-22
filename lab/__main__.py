@@ -5,6 +5,7 @@ import json
 
 from .adapters import API_VERSION, builtin_registry
 from .discovery import discover
+from .doctor import doctor, sanitized
 from .planner import CATALOG, catalog, plan
 from .recommend import OUTPUT_RESERVE_TOKENS, PRIORITIES, ROLES, load_simulated_host, recommend
 
@@ -13,7 +14,9 @@ def main() -> None:
     """Print a read-only report for the chosen action."""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["discover", "plan", "catalog", "recommend", "adapters"])
+    parser.add_argument(
+        "action", choices=["discover", "plan", "catalog", "recommend", "adapters", "doctor"]
+    )
     parser.add_argument("--profile", choices=["single", "server", "client"], default="single")
     parser.add_argument("--role", default="coding")
     parser.add_argument("--catalog", default=CATALOG)
@@ -32,7 +35,13 @@ def main() -> None:
         default=None,
         help="Read a JSON discovery fixture instead of probing this machine.",
     )
+    parser.add_argument(
+        "--export", action="store_true", help="Print a coarse doctor summary for manual review."
+    )
     args = parser.parse_args()
+
+    if args.export and args.action != "doctor":
+        parser.error("--export applies only to doctor")
 
     if args.action == "recommend" and args.role not in ROLES:
         parser.error("Choose a role from " + ", ".join(ROLES))
@@ -40,11 +49,16 @@ def main() -> None:
     if args.action == "recommend" and args.context <= 0:
         parser.error("--context requires a positive input token count")
 
-    if args.simulate is not None and args.action != "recommend":
-        parser.error("--simulate applies only to recommend")
+    if args.simulate is not None and args.action not in ("recommend", "doctor"):
+        parser.error("--simulate applies only to recommend and doctor")
 
     try:
-        if args.action == "discover":
+        if args.action == "doctor":
+            simulated = args.simulate is not None
+            host = load_simulated_host(args.simulate) if simulated else discover()
+            report = doctor(host, simulated=simulated)
+            result = sanitized(report) if args.export else report
+        elif args.action == "discover":
             result = discover()
         elif args.action == "adapters":
             registry = builtin_registry()

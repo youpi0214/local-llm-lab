@@ -80,6 +80,9 @@ def run() -> int:
     parser.add_argument("--catalog", type=Path, default=CATALOG)
     options = parser.parse_args()
 
+    if sys.platform != "linux":
+        sys.exit("Run Quick on the Linux Basalt server. Use python -m lab doctor on the client.")
+
     profiles = {profile["id"]: profile for profile in catalog(options.catalog)}
     result = probe(profiles[options.model], builtin_registry())
     print(json.dumps(result))
