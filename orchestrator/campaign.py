@@ -1,7 +1,6 @@
 """Manage one durable local benchmark campaign per Linux user."""
 
 import argparse
-import fcntl
 import json
 import math
 import os
@@ -12,8 +11,12 @@ from pathlib import Path
 
 from checkpoints import atomic, load, open_database, write
 from make_plan import MODES, build, mode_plan
-from scheduler import SERVICE, worker
 from workspace import job_index, prepare_notes
+
+if sys.platform == "linux":
+    import fcntl
+
+    from scheduler import SERVICE, worker
 
 HOME = Path.home() / ".local/state/ai-campaign"
 
@@ -202,6 +205,11 @@ def main():
             )
         )
         return
+
+    if sys.platform != "linux":
+        sys.exit(
+            "Campaign execution needs Linux. Use preview here and run jobs on the Linux inference host."
+        )
 
     folder = HOME
     folder.mkdir(parents=True, exist_ok=True)

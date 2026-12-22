@@ -1,4 +1,4 @@
-"""Manage the Linux OpenCode module and inspect existing server installations."""
+"""Manage the OpenCode client module and inspect existing server installations."""
 
 import argparse
 import hashlib
@@ -37,7 +37,8 @@ def atomic(path: Path, data: bytes, mode: int = 0o600) -> None:
 
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
         handle.write(data)
-        os.fchmod(handle.fileno(), mode)
+        if os.name != "nt":
+            os.fchmod(handle.fileno(), mode)
         os.fsync(handle.fileno())
 
     Path(handle.name).replace(path)
@@ -46,7 +47,7 @@ def atomic(path: Path, data: bytes, mode: int = 0o600) -> None:
 def checked_json(path: Path) -> dict:
     """Read a JSON object from disk."""
 
-    value = json.loads(path.read_text())
+    value = json.loads(path.read_text(encoding="utf-8-sig"))
 
     if not isinstance(value, dict):
         raise ValueError("Expected a JSON object")
@@ -150,7 +151,7 @@ class Client:
             plugins.append(self.plugin.as_uri())
 
         prompt = main.get("system", "")
-        instructions = (MODULE / "instructions.md").read_text().strip()
+        instructions = (MODULE / "instructions.md").read_text(encoding="utf-8").strip()
 
         if previous and prompt.endswith(previous["instructions"]):
             prompt = prompt.removesuffix(previous["instructions"])
@@ -325,6 +326,9 @@ def main() -> None:
     )
     args = parser.parse_args()
     os.umask(0o077)
+
+    if args.action == "server" and sys.platform != "linux":
+        sys.exit("Server verification needs Linux and systemd. Run it on the inference host.")
 
     if args.action == "server":
         verify_server(args.profile)

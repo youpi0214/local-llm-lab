@@ -84,6 +84,11 @@ def audit(app: Server, root: Path, proc: Path = Path("/proc")) -> dict:
 def main() -> None:
     """Run on the server after adoption."""
 
+    if sys.platform != "linux":
+        sys.exit(
+            "Server management needs Linux. Run this on the inference host or use python -m lab doctor."
+        )
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument(

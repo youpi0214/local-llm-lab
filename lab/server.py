@@ -1,7 +1,6 @@
 """Adopt a linked Basalt user service without restarting inference."""
 
 import argparse
-import fcntl
 import os
 import re
 import shlex
@@ -11,6 +10,9 @@ import tempfile
 from pathlib import Path
 
 from .deploy import atomic, checked_json, digest, encoded, verify_server
+
+if sys.platform == "linux":
+    import fcntl
 
 
 def service_property(unit: str, field: str) -> str:
@@ -261,6 +263,11 @@ class Server:
 
 def main() -> None:
     """Run one operation against the private server profile."""
+
+    if sys.platform != "linux":
+        sys.exit(
+            "Server management needs Linux. Run this on the inference host or use python -m lab doctor."
+        )
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["preview", "status", "adopt", "rollback"])

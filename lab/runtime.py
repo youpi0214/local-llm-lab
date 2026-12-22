@@ -1,7 +1,6 @@
 """Manage a staged Basalt service cutover and its recovery journal."""
 
 import argparse
-import fcntl
 import os
 import subprocess
 import sys
@@ -11,6 +10,9 @@ from pathlib import Path
 from .assets import Assets, inventory, private_file
 from .deploy import ROOT, atomic, checked_json, digest
 from .server import Server, runtime_paths, service_property
+
+if sys.platform == "linux":
+    import fcntl
 
 
 def systemctl(*args: str) -> None:
@@ -224,6 +226,11 @@ class Migration:
 
 def main() -> None:
     """Dispatch a read-only inspection or an explicitly requested transaction."""
+
+    if sys.platform != "linux":
+        sys.exit(
+            "Server management needs Linux. Run this on the inference host or use python -m lab doctor."
+        )
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["preview", "stage", "status", "activate", "rollback"])
