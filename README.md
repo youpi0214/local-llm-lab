@@ -59,7 +59,15 @@ Try `examples/hardware/reference.json` to see a candidate instead.
 
 ## What can my machine run?
 
-The catalog currently ships one profile, **Basalt with Qwen4-35B-A3B**.
+Use the [engine and model comparison](docs/selection.md) to explore
+Basalt, llama.cpp and MLX LM choices across CPU, GPU and unified memory.
+Start with an offline example.
+
+```sh
+python3 -B -m lab.choose --simulate examples/hardware/low-vram.json --priority memory
+```
+
+The deployment catalog ships one profile, **Basalt with Qwen4-35B-A3B**.
 An empty shortlist means the catalog has no verified match for your request.
 Other models may still fit. [See how recommendations work](docs/recommendations.md).
 

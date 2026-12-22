@@ -13,6 +13,7 @@ QUESTIONS = [
     "What should the machine handle and how much input context do you need?",
     "Where should inference run? Choose single, server or client.",
     "Which models, endpoints and clients already work?",
+    "What balance of quality, latency, speed and power matters for concurrent users?",
     "What may leave this machine and which downloads or costs are acceptable?",
 ]
 
@@ -62,6 +63,7 @@ def guide(report: dict, existing: bool) -> dict:
 
     return {
         "path": path,
+        "comparison_guide": None if report["profile"] == "client" else "docs/selection.md",
         "guide": guide_path,
         "existing": existing,
         "simulated": report["simulated"],
