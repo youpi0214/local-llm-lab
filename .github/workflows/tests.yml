@@ -1,12 +1,18 @@
 name: Offline checks
 on:
   push:
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
+concurrency:
+  group: offline-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   tests:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +27,7 @@ jobs:
         working-directory: modules/opencode
 
   quality:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     steps:
@@ -53,9 +60,41 @@ jobs:
           python3 scripts/check_quality.py "$base" "$HEAD_SHA"
           git diff --check "$base" "$HEAD_SHA"
 
+  portable:
+    name: Client smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Native discovery, planning, diagnostics and rollback
+        run: python -B scripts/test_portable.py
+      - name: Check routing policy
+        if: runner.os != 'Linux'
+        working-directory: modules/opencode
+        run: node test.mjs
+      - name: Install the reference CLI in the disposable runner
+        run: npm install --prefix "${{ runner.temp }}/lab-cli" --no-fund --no-audit --no-save @opencode/cli@2.6.6
+      - name: Test the terminal and ACP with a loopback fixture
+        run: python -B scripts/client_smoke.py --binary "${{ runner.temp }}/lab-cli/node_modules/@opencode/cli/bin/opencode.exe"
+
   release:
+    timeout-minutes: 10
     name: Prepare or publish release
-    needs: [tests, quality]
+    needs: [tests, quality, portable]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
