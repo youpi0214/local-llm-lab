@@ -17,11 +17,12 @@ DATA = Path.home() / ".local/share/basalt-local"
 ASSETS = json.loads((ROOT / "configs/assets.json").read_text())
 
 
-def fetch(asset):
-    dest = DATA / asset["file"]
-    part = dest.with_suffix(dest.suffix + ".part")
+def fetch(asset: dict[str, str]) -> Path:
+    """Verify cached and resumed downloads before exposing the final path."""
+    destination = DATA / asset["file"]
+    partial = destination.with_suffix(destination.suffix + ".part")
 
-    if not dest.exists():
+    if not destination.exists():
         subprocess.run(
             [
                 "curl",
@@ -33,52 +34,55 @@ def fetch(asset):
                 "-C",
                 "-",
                 "-o",
-                str(part),
+                str(partial),
                 asset["url"],
             ],
             check=True,
         )
 
-    src = dest if dest.exists() else part
-    with src.open("rb") as f:
+    download = destination if destination.exists() else partial
+    with download.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != asset["sha256"]:
-            raise SystemExit(f"Checksum mismatch. Inspect {src} before retrying.")
+            raise SystemExit(f"Checksum mismatch. Inspect {download} before retrying.")
 
-    if src == part:
-        part.rename(dest)
+    if download == partial:
+        partial.rename(destination)
 
-    return dest
+    return destination
 
 
-def configure(model):
-    cfg = json.loads((ROOT / "configs/basalt.json").read_text())
-    cfg["models"][0]["model"] = str(model.resolve())
+def configure(model: Path) -> None:
+    """Seed missing settings while preserving existing credentials and overrides."""
+    configuration = json.loads((ROOT / "configs/basalt.json").read_text())
+    configuration["models"][0]["model"] = str(model.resolve())
 
     if not (DATA / "api.key").exists():
         with (DATA / "api.key").open("x") as f:
             f.write(secrets.token_urlsafe(48))
 
     if not (DATA / "config.json").exists():
-        (DATA / "config.json").write_text(json.dumps(cfg, indent=2) + "\n")
+        (DATA / "config.json").write_text(json.dumps(configuration, indent=2) + "\n")
 
 
-def extract_runtime(archive: Path, runtime: Path):
-    with tempfile.TemporaryDirectory(dir=DATA) as tmp:
+def extract_runtime(archive: Path, runtime: Path) -> None:
+    """Stage a single release directory before moving it into place."""
+    with tempfile.TemporaryDirectory(dir=DATA) as staging:
         with tarfile.open(archive) as t:
-            t.extractall(tmp, filter="data")
+            t.extractall(staging, filter="data")
 
-        candidates = list(Path(tmp).rglob("bin/basalt"))
+        candidates = list(Path(staging).rglob("bin/basalt"))
         if len(candidates) != 1:
             raise SystemExit("Unexpected archive layout")
 
         source = candidates[0].parents[1]
-        if source == Path(tmp):
+        if source == Path(staging):
             raise SystemExit("Expected a top-level release directory")
 
         source.rename(runtime)
 
 
-def install():
+def install() -> None:
+    """Prepare the pinned runtime and weights without starting services."""
     archive = fetch(ASSETS["runtime"])
     runtime = DATA / "runtime"
 
@@ -91,7 +95,7 @@ def install():
     configure(model)
 
 
-def create_webui_credentials():
+def create_webui_credentials() -> None:
     """Keep existing passwords and signing keys when setup runs again."""
     api_key = (DATA / "api.key").read_text().strip()
 
@@ -108,7 +112,8 @@ def create_webui_credentials():
             file.write(f"WEBUI_ADMIN_PASSWORD={secrets.token_urlsafe(24)}\n")
 
 
-def prepare_search():
+def prepare_search() -> None:
+    """Create a private search configuration on first use."""
     directory = Path.home() / "basalt-search"
     directory.mkdir(mode=0o700, exist_ok=True)
     settings = directory / "settings.yml"
@@ -119,13 +124,12 @@ def prepare_search():
     print("Prepared", settings)
 
 
-def webui(origin, search=False):
+def webui(origin: str, search: bool = False) -> None:
+    """Validate the selected origin before writing WebUI settings."""
     if origin != "http://127.0.0.1:18731" and not re.fullmatch(
         r"https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?", origin
     ):
-        raise SystemExit(
-            "Use the exact local origin or an HTTPS hostname without a path."
-        )
+        raise SystemExit("Use the exact local origin or an HTTPS hostname without a path.")
 
     create_webui_credentials()
     secure = urlsplit(origin).scheme == "https"
@@ -148,7 +152,8 @@ def webui(origin, search=False):
     (DATA / "settings.env").write_text(settings)
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Prepare only the selected components."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--webui",
@@ -169,3 +174,7 @@ if __name__ == "__main__":
         install()
 
     print("Prepared", DATA)
+
+
+if __name__ == "__main__":
+    main()

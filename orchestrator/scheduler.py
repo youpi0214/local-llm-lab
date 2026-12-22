@@ -1,5 +1,7 @@
 """Schedule dependency-ordered work and reuse only verified checkpoints."""
 
+from __future__ import annotations
+
 import fcntl
 import math
 import os
@@ -9,6 +11,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
+from typing import TextIO
 
 from audit import budget, digest, filehash, snapshot
 from checkpoints import (
@@ -28,19 +31,29 @@ ROOT = HERE.parent
 SERVICE = "ai-campaign.service"
 STOP = False
 MAX_ATTEMPTS = 2
+DEFAULT_TIMEOUT_SECONDS = 1800
+MINIMUM_PILOT_TIMEOUT_SECONDS = 300
+PILOT_SCALE = 10
+STARTUP_ALLOWANCE_SECONDS = 60
+RAM_TOLERANCE_MIB = 512
+VRAM_TOLERANCE_MIB = 256
+RECOVERY_POLLS = 16
 TRANSIENT_FAILURES = {75: "transient", 124: "timeout or stall", 130: "interrupted"}
 
 
-def cancel(*_):
+def cancel(*_: object) -> None:
+    """Request a cooperative stop from the signal handler."""
     global STOP
     STOP = True
 
 
-def path(filename):
+def path(filename: str) -> Path:
+    """Resolve inputs against the checkout."""
     return ROOT / Path(filename).expanduser()
 
 
-def hashes(job, cache):
+def hashes(job: dict, cache: dict) -> dict:
+    """Hash job inputs and verify pinned weights."""
     inputs = {}
 
     # Hash large weights once per worker unless their file metadata changes.
@@ -64,18 +77,20 @@ def hashes(job, cache):
     return inputs
 
 
-def ready(memory, job):
+def ready(memory: dict, job: dict) -> bool:
+    """Check host and device memory before launch."""
     return memory["MemAvailable"] >= job.get("ram_mib", 0) and (
         memory["gpu_free_mib"] or 0
     ) >= job.get("vram_mib", 0)
 
 
-def recovered(before):
-    for _ in range(16):
+def recovered(before: dict) -> bool:
+    """Wait for memory usage to return within tolerance."""
+    for _ in range(RECOVERY_POLLS):
         now = budget()
         if (
-            now["MemAvailable"] >= before["MemAvailable"] - 512
-            and (now["gpu_free_mib"] or 0) >= (before["gpu_free_mib"] or 0) - 256
+            now["MemAvailable"] >= before["MemAvailable"] - RAM_TOLERANCE_MIB
+            and (now["gpu_free_mib"] or 0) >= (before["gpu_free_mib"] or 0) - VRAM_TOLERANCE_MIB
         ):
             return True
         if STOP:
@@ -84,8 +99,34 @@ def recovered(before):
     return False
 
 
+def attempt_timeout(job: dict) -> int:
+    """Use a pilot estimate when available, without exceeding the job limit."""
+    limit = job.get("timeout", DEFAULT_TIMEOUT_SECONDS)
+    pilot = job.get("pilot_seconds")
+    if not pilot:
+        return limit
+    estimate = math.ceil(pilot * PILOT_SCALE + STARTUP_ALLOWANCE_SECONDS)
+    return min(limit, max(MINIMUM_PILOT_TIMEOUT_SECONDS, estimate))
+
+
+def fastest_screen(parents: dict) -> str:
+    """Prefer the first passing screen in plan order when measured rates tie."""
+    rates = {}
+    for name, result in parents.items():
+        if result["state"] != "done":
+            continue
+        rate = result["result"].get("decode_tps") or 0
+        if rate > 0:
+            rates[name] = rate
+    if not rates:
+        raise ValueError("no passing screen")
+    return max(rates, key=rates.__getitem__)
+
+
 class Campaign:
-    def __init__(self, folder, lock, plan):
+    """Run jobs serially and maintain durable progress and evidence."""
+
+    def __init__(self, folder: Path, lock: TextIO, plan: dict) -> None:
         self.folder, self.lock, self.plan = folder, lock, plan
         self.db = open_database(folder)
         self.rows = {}
@@ -97,7 +138,8 @@ class Campaign:
 
         reconcile(self.db, folder)
 
-    def publish(self, phase):
+    def publish(self, phase: str) -> None:
+        """Write the current state and human-readable report."""
         progress = {
             job["name"]: self.rows.get(
                 job["name"], {"state": "pending", "reason": "awaiting verification"}
@@ -124,7 +166,8 @@ class Campaign:
         write(self.folder / "STATE.json", state)
         self.write_report(phase, progress)
 
-    def write_report(self, phase, progress):
+    def write_report(self, phase: str, progress: dict) -> None:
+        """Render the progress table with evidence paths."""
         lines = [
             "# Campaign " + self.plan["id"],
             "",
@@ -138,17 +181,15 @@ class Campaign:
             evidence = row.get("evidence", "")
             rate = row.get("result", {}).get("decode_tps")
             display = f"{rate:.2f}" if rate else ""
-            lines.append(
-                f"| {name} | {row['state']} | {row['reason']} | {display} | {evidence} |"
-            )
+            lines.append(f"| {name} | {row['state']} | {row['reason']} | {display} | {evidence} |")
         atomic(self.folder / "report.md", "\n".join(lines) + "\n")
 
-    def held(self):
-        return (
-            STOP or (self.folder / "paused").exists() or (self.folder / "stop").exists()
-        )
+    def held(self) -> bool:
+        """Check both pause and stop requests."""
+        return STOP or (self.folder / "paused").exists() or (self.folder / "stop").exists()
 
-    def launch(self, job, attempt, timeout):
+    def launch(self, job: dict, attempt: Path, timeout: int) -> int:
+        """Run the job under the guard while holding the worker lock."""
         env = dict(os.environ, JOB_DIR=str(attempt), PYTHONDONTWRITEBYTECODE="1")
         argv = [
             sys.executable,
@@ -180,10 +221,10 @@ class Campaign:
                 time.sleep(0.15)
             return guard.wait()
 
-    def identity(self, job, parents):
+    def identity(self, job: dict, parents: dict) -> dict:
+        """Collect inputs that invalidate an earlier checkpoint."""
         if job.get("vram_mib") and (
-            not self.audit["hardware"]["gpu"]
-            or not self.audit["environment"]["driver_power"]
+            not self.audit["hardware"]["gpu"] or not self.audit["environment"]["driver_power"]
         ):
             raise ValueError("GPU or driver evidence unavailable")
 
@@ -197,12 +238,10 @@ class Campaign:
             "protocol": 1,
         }
         if job.get("hardware", True):
-            identity.update(
-                hw=self.audit["hardware_sha"], env=self.audit["environment_sha"]
-            )
+            identity.update(hw=self.audit["hardware_sha"], env=self.audit["environment_sha"])
         return identity
 
-    def job(self, job, parents):
+    def job(self, job: dict, parents: dict) -> dict:
         """Recheck durable state after every attempt, including automatic retries."""
         identity = self.identity(job, parents)
         key = digest(identity)
@@ -222,9 +261,7 @@ class Campaign:
 
             memory = budget()
             if not ready(memory, job):
-                row.update(
-                    state="blocked", reason="insufficient or unknown memory headroom"
-                )
+                row.update(state="blocked", reason="insufficient or unknown memory headroom")
                 return row
 
             if self.held():
@@ -232,7 +269,8 @@ class Campaign:
 
             self.run_attempt(identity, row, memory)
 
-    def current_row(self, job, key):
+    def current_row(self, job: dict, key: str) -> dict:
+        """Read the latest attempt and verify completed evidence."""
         record = self.db.execute("SELECT * FROM jobs WHERE id=?", (key,)).fetchone()
         previous = latest_attempt(self.db, key)
         count = previous["n"] if previous else 0
@@ -248,9 +286,7 @@ class Campaign:
             row["evidence"] = previous["folder"]
 
         if row["state"] == "done":
-            document = read_verified_result(
-                self.db, self.folder / row["evidence"], record
-            )
+            document = read_verified_result(self.db, self.folder / row["evidence"], record)
             if document is None:
                 row.update(state="pending", reason="invalid checkpoint")
                 return row
@@ -266,7 +302,8 @@ class Campaign:
 
         return row
 
-    def run_attempt(self, identity, row, memory):
+    def run_attempt(self, identity: dict, row: dict, memory: dict) -> None:
+        """Persist the attempt before starting the guarded process."""
         job = identity["job"]
         key = row["id"]
         number = row["attempts"] + 1
@@ -274,10 +311,7 @@ class Campaign:
         attempt = self.folder / relative
         attempt.mkdir(parents=True)
 
-        timeout = job.get("timeout", 1800)
-        if job.get("pilot_seconds"):
-            estimate = math.ceil(job["pilot_seconds"] * 10 + 60)
-            timeout = min(timeout, max(300, estimate))
+        timeout = attempt_timeout(job)
 
         write(
             attempt / "job.json",
@@ -291,9 +325,7 @@ class Campaign:
         )
         begin_attempt(self.db, key, number, relative)
 
-        row.update(
-            state="running", reason="started", attempts=number, evidence=relative
-        )
+        row.update(state="running", reason="started", attempts=number, evidence=relative)
         self.publish("running")
         print(job["name"], "attempt", number, flush=True)
 
@@ -308,11 +340,7 @@ class Campaign:
             return
 
         if code == 42:
-            reason = (
-                "memory recovered"
-                if recovered(memory)
-                else "memory recovery unverified"
-            )
+            reason = "memory recovered" if recovered(memory) else "memory recovery unverified"
             finish_attempt(self.db, key, number, code, "oom", reason)
             return
 
@@ -323,7 +351,8 @@ class Campaign:
         if code == 75 and not self.held():
             time.sleep(1)
 
-    def save_result(self, identity, row, attempt):
+    def save_result(self, identity: dict, row: dict, attempt: Path) -> None:
+        """Validate and seal the result before marking it complete."""
         key = row["id"]
         number = row["attempts"]
         job = identity["job"]
@@ -333,27 +362,17 @@ class Campaign:
                 raise ValueError("inputs changed")
             document = seal_result(attempt, key, job.get("artifacts", []))
         except (ValueError, KeyError, TypeError, OSError):
-            finish_attempt(
-                self.db, key, number, 0, "failed", "invalid output or changed input"
-            )
+            finish_attempt(self.db, key, number, 0, "failed", "invalid output or changed input")
             return
 
         finish_attempt(self.db, key, number, 0, "done", "validated", document)
 
-    def dependencies(self, job):
+    def dependencies(self, job: dict) -> dict:
         """Normal jobs need all parents. A target needs one passing screen."""
         parents = {name: self.rows[name] for name in job.get("needs", [])}
 
         if job.get("select"):
-            rates = {
-                name: row["result"]["decode_tps"]
-                for name, row in parents.items()
-                if row["state"] == "done" and (row["result"].get("decode_tps") or 0) > 0
-            }
-            if not rates:
-                raise ValueError("no passing screen")
-
-            winner = max(rates, key=rates.get)
+            winner = fastest_screen(parents)
             selected = parents[winner]
             job["selected"] = winner
             job["runtime"] = selected["runtime"]
@@ -365,7 +384,8 @@ class Campaign:
 
         return {name: (row["id"], row["sha"]) for name, row in parents.items()}
 
-    def schedule(self, job):
+    def schedule(self, job: dict) -> None:
+        """Resolve dependencies and apply an eligible fallback once."""
         parents = self.dependencies(job)
         row = self.job(job, parents)
         name = job["name"]
@@ -388,7 +408,8 @@ class Campaign:
         if job.get("selected"):
             row["selected"] = job["selected"]
 
-    def run(self):
+    def run(self) -> int:
+        """Schedule one pass and report incomplete work."""
         if self.held():
             print("Pause or stop requested. Use resume.")
             return 0
@@ -408,9 +429,7 @@ class Campaign:
         phase = "complete"
         if self.held():
             phase = "paused"
-        elif any(
-            self.rows[job["name"]]["state"] != "done" for job in self.plan["jobs"]
-        ):
+        elif any(self.rows[job["name"]]["state"] != "done" for job in self.plan["jobs"]):
             phase = "needs attention"
 
         self.publish(phase)
@@ -418,7 +437,8 @@ class Campaign:
         return 2 if phase == "needs attention" else 0
 
 
-def worker(folder, plan):
+def worker(folder: Path, plan: dict) -> int:
+    """Acquire the exclusive campaign lock and release resources on exit."""
     signal.signal(signal.SIGTERM, cancel)
     signal.signal(signal.SIGINT, cancel)
     with (folder / "worker.lock").open("a") as lock:

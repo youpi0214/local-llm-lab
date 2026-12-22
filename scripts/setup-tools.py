@@ -17,11 +17,13 @@ ROOT = Path.home() / ".local/share/basalt-tools"
 PACKAGES = ["@playwright/mcp@0.0.88", "@upstash/context7-mcp@4.9.15"]
 
 
-def run(*args):
+def run(*args: str) -> None:
+    """Run one setup command and stop on failure."""
     subprocess.run(args, check=True)
 
 
-def install():
+def install() -> dict[str, list[str]]:
+    """Install the pinned packages and build their launch commands."""
     ROOT.mkdir(parents=True, exist_ok=True)
     node = shutil.which("node")
     if not node or not shutil.which("npm"):
@@ -56,7 +58,8 @@ def install():
     }
 
 
-async def verify(commands):
+async def verify(commands: dict[str, list[str]]) -> None:
+    """Smoke-test each server before registration."""
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
@@ -85,7 +88,8 @@ async def verify(commands):
                 print(name, "passed", text[:100])
 
 
-def register(commands):
+def register(commands: dict[str, list[str]]) -> None:
+    """Refuse conflicts and back up settings before adding missing servers."""
     config = Path.home() / ".config/opencode/opencode.json"
     original = json.loads(config.read_text())
     existing = original.get("mcp", {}).get("servers", {})
@@ -100,15 +104,17 @@ def register(commands):
         if name not in existing:
             run("opencode", "mcp", "add", name, "--global", "--", *command)
     run("opencode", "reload")
+    wait_for_connections(commands)
+
+
+def wait_for_connections(commands: dict[str, list[str]]) -> None:
+    """Allow OpenCode time to reconnect after reloading its settings."""
     for _ in range(15):
         status = subprocess.check_output(["opencode", "mcp", "list"], text=True)
-        if all(
-            any(
-                line.split()[-1:] == ["connected"] and name in line.split()
-                for line in status.splitlines()
-            )
-            for name in commands
-        ):
+        connected = [
+            line.split() for line in status.splitlines() if line.split()[-1:] == ["connected"]
+        ]
+        if all(any(name in fields for fields in connected) for name in commands):
             print(status)
             return
         time.sleep(1)
