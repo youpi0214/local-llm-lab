@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/youpi0214/local-llm-lab/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* evaluate hybrid coding, manage usage reserves and audit runtime dependencies ([#8](https://github.com/youpi0214/local-llm-lab/issues/8)) ([2eb10e0](https://github.com/youpi0214/local-llm-lab/commit/2eb10e037990ec9040fe91c19343e5b3de567511))
+
 ## [0.2.0](https://github.com/youpi0214/local-llm-lab/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
