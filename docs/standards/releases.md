@@ -16,6 +16,15 @@ A successful main workflow after the merge creates the tag and GitHub release. N
 
 While the major version is zero, features and breaking changes bump the minor version. Fixes and performance improvements bump the patch version. Documentation-only and refactoring-only changes do not normally open release PRs. Moving to 1.0 requires a deliberate release decision and a reviewed `Release-As: 1.0.0` commit footer.
 
+## Stable releases
+
+Follow the [1.x compatibility policy](../stable.md#release-policy). Preserve
+the one-time `Release-As: 1.0.0` footer in the transition commit on main.
+Do not repeat that override on later releases. A regular feature increments
+the minor version, fixes increment the patch and breaking changes increment
+the major version. Verify the generated candidate from a clean checkout
+before approval, including previous-version rollback.
+
 ## Troubleshooting
 
 - If tests fail, correct the failure and check the next run on main. A push to a branch cannot publish a release.

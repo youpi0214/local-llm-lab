@@ -4,6 +4,7 @@ import argparse
 import json
 
 from .adapters import API_VERSION, builtin_registry
+from .deploy import checkout_version
 from .discovery import discover
 from .doctor import doctor, sanitized
 from .planner import CATALOG, catalog, plan
@@ -14,6 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version=checkout_version())
     parser.add_argument(
         "action", choices=["discover", "plan", "catalog", "recommend", "adapters", "doctor"]
     )

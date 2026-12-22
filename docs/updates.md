@@ -1,6 +1,6 @@
 # Update an existing installation
 
-This guide covers the v0.10.0 update flow. A release changes the toolkit in
+For a major transition, follow the [0.x to 1.x migration](stable.md#move-from-0x-to-1x). A release changes the toolkit in
 Git. Your deployed OpenCode files, models and services stay where they are
 until you choose a change. Subscribe to **Watch → Custom → Releases** on
 [GitHub](https://github.com/youpi0214/local-llm-lab) for notifications.

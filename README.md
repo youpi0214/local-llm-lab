@@ -7,7 +7,7 @@
 [![Latest release](https://img.shields.io/github/v/release/youpi0214/local-llm-lab)](https://github.com/youpi0214/local-llm-lab/releases)
 [![Tests on main](https://github.com/youpi0214/local-llm-lab/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/youpi0214/local-llm-lab/actions/workflows/tests.yml)
 
-[Get started](#start-with-your-own-agent) · [Compatibility](#what-can-my-machine-run) · [Guides](#find-your-starting-point) · [Benchmarks](docs/benchmark-modes.md) · [Update](docs/updates.md) · [Contribute](CONTRIBUTING.md)
+[1.x guide](docs/stable.md) · [Get started](#start-with-your-own-agent) · [Compatibility](#what-can-my-machine-run) · [Guides](#find-your-starting-point) · [Benchmarks](docs/benchmark-modes.md) · [Update](docs/updates.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -21,6 +21,11 @@ Your coding agent can guide you through the choices. You can also follow the
 git clone https://github.com/youpi0214/local-llm-lab.git
 cd local-llm-lab
 ```
+
+The commands above follow development on main. For a repeatable setup,
+choose a [published tag](docs/stable.md#first-ten-minutes). The
+[support matrix](docs/stable.md#supported-platforms-and-evidence) separates
+physical tests, native CI and simulated hardware.
 
 Open the folder in your coding agent. Check its data-sharing settings before
 giving it access to private files. Then paste this prompt.
@@ -56,6 +61,18 @@ python3 -B -m lab recommend --simulate examples/hardware/low-vram.json
 The JSON report marks the result as simulated. Look under `not_recommended`.
 The example GPU has 8,192 MiB of VRAM. The bundled profile requires 12,000 MiB.
 Try `examples/hardware/reference.json` to see a candidate instead.
+
+### Try installation and recovery offline
+
+```sh
+python3 -B -m lab --version
+python3 -B -m lab.rehearse
+```
+
+The rehearsal installs the OpenCode module in a disposable home, restores
+the original files, then adopts and restores a simulated legacy setup.
+Look for `"status": "ok"`. Your own profile stays untouched.
+[Install, migrate or recover a real client](docs/stable.md#choose-a-real-path).
 
 ### Which tools does my agent need?
 
