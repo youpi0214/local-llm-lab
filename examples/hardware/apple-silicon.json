@@ -1,0 +1,10 @@
+{
+  "os": "Darwin",
+  "arch": "arm64",
+  "ram_mib": 36864,
+  "free_disk_mib": 524288,
+  "cpu_threads": 10,
+  "avx2": null,
+  "gpus": [],
+  "tools": ["python3", "git", "ollama"]
+}

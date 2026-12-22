@@ -1,0 +1,10 @@
+{
+  "os": "Linux",
+  "arch": "x86_64",
+  "ram_mib": 32768,
+  "free_disk_mib": 131072,
+  "cpu_threads": 8,
+  "avx2": true,
+  "gpus": [],
+  "tools": ["python3", "git"]
+}

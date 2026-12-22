@@ -46,6 +46,33 @@ def _validate_metadata(model: dict) -> None:
         ):
             raise ValueError("Invalid " + field)
 
+    _validate_samples(model.get("samples", []), model["context"])
+
+
+def _validate_samples(samples: list, window: int) -> None:
+    """Working-set samples are optional but must be honest numeric records."""
+
+    if not isinstance(samples, list):
+        raise ValueError("Invalid samples")
+
+    sizes = set()
+
+    for sample in samples:
+        if not isinstance(sample, dict):
+            raise ValueError("Invalid sample")
+
+        for field in ("tokens", "ram_mib", "vram_mib"):
+            if type(sample.get(field)) is not int or sample[field] <= 0:
+                raise ValueError("Invalid sample measurement")
+
+        if sample["tokens"] > window or sample["tokens"] in sizes:
+            raise ValueError("Sample input size exceeds context or duplicates another sample")
+
+        sizes.add(sample["tokens"])
+
+        if not isinstance(sample.get("source"), str) or not sample["source"].strip():
+            raise ValueError("Invalid sample source")
+
 
 def catalog(path: Path | str = CATALOG) -> list[dict]:
     """Load a model catalog and reject invalid metadata or hardware rules."""

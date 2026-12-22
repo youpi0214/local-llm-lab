@@ -1,0 +1,17 @@
+{
+  "os": "Linux",
+  "arch": "x86_64",
+  "ram_mib": 65536,
+  "free_disk_mib": 262144,
+  "cpu_threads": 24,
+  "avx2": true,
+  "gpus": [
+    {
+      "vendor": "AMD",
+      "name": null,
+      "vram_mib": 24576,
+      "compute_cap": null
+    }
+  ],
+  "tools": ["python3", "git"]
+}
