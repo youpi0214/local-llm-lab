@@ -2,6 +2,8 @@
 
 Read the [engineering standards](docs/standards/engineering.md) and [Git conventions](docs/standards/git.md) before editing.
 
+See the [adapter API and runnable example](docs/adapters.md) for extending Quick and the coding evaluator.
+
 Start with the smallest useful change. A discovery parser can be tested without implementing an installer. A new engine needs separate discovery, installation, health, rollback and failure tests before we recommend it.
 
 1. Read [the onboarding guide](docs/onboarding.md). Document the operating system family, accelerator class, memory tier, runtime and model revisions needed to interpret results. Label simulated checks and physical runs separately.

@@ -3,6 +3,7 @@
 import argparse
 import json
 
+from .adapters import API_VERSION, builtin_registry
 from .discovery import discover
 from .planner import CATALOG, catalog, plan
 from .recommend import OUTPUT_RESERVE_TOKENS, PRIORITIES, ROLES, load_simulated_host, recommend
@@ -12,7 +13,7 @@ def main() -> None:
     """Print a read-only report for the chosen action."""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["discover", "plan", "catalog", "recommend"])
+    parser.add_argument("action", choices=["discover", "plan", "catalog", "recommend", "adapters"])
     parser.add_argument("--profile", choices=["single", "server", "client"], default="single")
     parser.add_argument("--role", default="coding")
     parser.add_argument("--catalog", default=CATALOG)
@@ -45,6 +46,13 @@ def main() -> None:
     try:
         if args.action == "discover":
             result = discover()
+        elif args.action == "adapters":
+            registry = builtin_registry()
+            result = {
+                "api_version": API_VERSION,
+                "clients": registry.client_ids(),
+                "profiles": [registry.describe(profile) for profile in catalog(args.catalog)],
+            }
         elif args.action == "catalog":
             result = catalog(args.catalog)
         elif args.action == "recommend":

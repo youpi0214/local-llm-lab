@@ -81,6 +81,7 @@ def mode_plan(mode: str) -> dict:
             {
                 "name": "basalt-quick",
                 "script": "benchmarks/quick.py",
+                "files": ["lab/adapters.py", "lab/planner.py", "configs/catalog.json"],
                 "timeout": 180,
                 "stall": 150,
             }

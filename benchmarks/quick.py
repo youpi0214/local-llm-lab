@@ -1,10 +1,16 @@
 """Check patch selection and a single structured tool call on an existing server."""
 
+import argparse
 import http.client
 import json
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lab.adapters import Basalt, Registry, builtin_registry
+from lab.planner import CATALOG, catalog
 
 
 def payload() -> dict:
@@ -24,7 +30,6 @@ def payload() -> dict:
     }
 
     return {
-        "model": "qwen4",
         "messages": [{"role": "user", "content": task}],
         "tools": [{"type": "function", "function": function}],
         "max_tokens": 512,
@@ -55,42 +60,30 @@ def evaluate(response: dict, seconds: float) -> dict:
     }
 
 
-def key_path(home: Path) -> Path:
-    profile = home / ".config/local-llm-lab/server.json"
-    key = home / ".local/share/basalt-local/api.key"
+key_path = Basalt.key_path
 
-    if profile.exists():
-        key = Path(json.loads(profile.read_text())["key_file"]).expanduser()
-        if not key.is_absolute():
-            raise ValueError("Use an absolute service key path")
 
-    if not key.is_file() or key.stat().st_mode & 0o077:
-        raise ValueError("Missing or insufficiently private key")
+def probe(profile: dict, registry: Registry) -> dict:
+    """Measure one exchange and score the tool call independently of transport."""
 
-    return key
+    start = time.monotonic()
+    response = registry.complete(profile, payload())
+
+    return evaluate(response, time.monotonic() - start)
 
 
 def run() -> int:
-    key = key_path(Path.home()).read_text().strip()
-    if not key:
-        return 1
+    """Run the trusted adapter for one explicitly selected catalog entry."""
 
-    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
-    connection = http.client.HTTPConnection("127.0.0.1", 18730, timeout=120)
-    start = time.monotonic()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", default="basalt/qwen4")
+    parser.add_argument("--catalog", type=Path, default=CATALOG)
+    options = parser.parse_args()
 
-    try:
-        connection.request("POST", "/v1/chat/completions", json.dumps(payload()), headers=headers)
-        response = connection.getresponse()
-
-        if response.status != 200:
-            return 1
-
-        result = evaluate(json.load(response), time.monotonic() - start)
-    finally:
-        connection.close()
-
+    profiles = {profile["id"]: profile for profile in catalog(options.catalog)}
+    result = probe(profiles[options.model], builtin_registry())
     print(json.dumps(result))
+
     return 0
 
 
@@ -106,4 +99,4 @@ if __name__ == "__main__":
         ValueError,
         AttributeError,
     ):
-        sys.exit("Check the local Basalt endpoint, its API key and response format.")
+        sys.exit("Check the selected adapter, local service, key permissions and response format.")
