@@ -101,3 +101,16 @@ OpenCode itself or Zed. Check [server adoption](deployments.md) and
 [runtime recovery](runtime-separation.md) separately before planning a
 maintenance window. Keep the running deployment intact unless the release
 documents a compatible migration and you have authorized it.
+
+### Interrupted installation or update
+
+The installer journals changes before replacing managed files. It verifies
+the file hashes, receipt, primary registration, policy binding and Python CLI
+syntax before clearing the journal. A failed validation attempts to restore
+the previous transaction. These checks do not establish live inference.
+
+If the process stopped, first close other installers and consultations.
+Run `python3 -B -m lab.update recover` from this toolkit. Recovery restores
+the previous files only when each file still matches its before or after
+hash. It refuses unknown edits. Preserve the private transaction directory
+for manual review if the journal or backup is damaged.

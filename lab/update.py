@@ -43,6 +43,10 @@ def latest_tag() -> str:
 def run(client: Client, action: str) -> None:
     """Keep network discovery separate from local deployment."""
 
+    if action == "recover":
+        client.recover()
+        return
+
     target = checkout_version()
     previous = client.current()
     installed = previous.get("version") if previous else None
@@ -82,7 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "preview", "apply", "rollback"])
+    parser.add_argument("action", choices=["check", "preview", "apply", "rollback", "recover"])
 
     return parser
 
