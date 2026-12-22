@@ -52,7 +52,7 @@ Alternatively supply `--profile PATH`. The check verifies the specified services
 
 ### Adopt a linked Basalt service
 
-Use this path on a Linux server that already serves the reference Qwen4 profile. The manager transfers ownership of the systemd links to a private copy of your existing unit. Keep the original service file, engine, libraries, model files, key and production configuration in place. The original directory remains a runtime dependency. Do not delete or rename it.
+Use this path on a Linux server that already serves the reference Qwen4 profile. The manager transfers ownership of the systemd links to a private copy of your existing unit. Keep the original service file, engine, libraries, model files, key and production configuration in place. The original directory remains a runtime dependency until a separate [runtime migration](runtime-separation.md) has been verified. Do not delete or rename it.
 
 The first entry in the private profile must identify a linked service under `~/.config/systemd/user/`. Its single direct `basalt serve` command must supply `--config` and `--api-key-file` with absolute or `%h/` paths. The key must match the profile. The optional boot link is under `default.target.wants/`. Review any other enablement links manually. Additional listed services receive health checks only. Regular unit files, wrappers, drop-ins and other engines can continue using their existing management tools.
 
