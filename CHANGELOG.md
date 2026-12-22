@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/youpi0214/local-llm-lab/compare/v0.7.0...v0.8.0) (2026-12-22)
+
+
+### Features
+
+* **client:** support portable diagnostics and OpenCode clients on three platforms ([#18](https://github.com/youpi0214/local-llm-lab/issues/18)) ([55829de](https://github.com/youpi0214/local-llm-lab/commit/55829de4aea085b309457d8f70f1beace7e3c90e))
+
 ## [0.7.0](https://github.com/youpi0214/local-llm-lab/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 
