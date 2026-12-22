@@ -27,6 +27,8 @@ SUITES = (
     "recommend",
     "recommend_cli",
     "ranking",
+    "rehearse",
+    "stable",
     "release_notes",
     "selection",
     "start",
