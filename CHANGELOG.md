@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/youpi0214/local-llm-lab/compare/v0.13.0...v1.0.0) (2026-12-22)
+
+
+### Features
+
+* **toolkit:** stabilize the client lifecycle and add offline setup rehearsal ([#31](https://github.com/youpi0214/local-llm-lab/issues/31)) ([be2168a](https://github.com/youpi0214/local-llm-lab/commit/be2168afe365ea7c5645d121f02190d7078637bc))
+
 ## [0.13.0](https://github.com/youpi0214/local-llm-lab/compare/v0.12.0...v0.13.0) (2026-12-22)
 
 
