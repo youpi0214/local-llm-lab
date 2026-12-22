@@ -173,11 +173,15 @@ def begin_attempt(db, key, number, relative_path):
         )
 
 
-def seal_result(folder: Path, key: str, files: list[str]) -> dict:
+def seal_result(folder: Path, key: str, files: list[str], peaks: dict | None = None) -> dict:
     report = load(folder / "output.json")
 
     if not valid_report(report):
         raise ValueError("invalid report")
+
+    if peaks is not None:
+        for metric in ("peak_ram_mib", "peak_vram_mib"):
+            report[metric] = peaks.get(metric)
 
     evidence = hash_artifacts(folder, files)
     document = {

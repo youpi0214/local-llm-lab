@@ -1,6 +1,8 @@
 # Long-context benchmark
 
-[Reference machine](../README.md#reference-hardware) · [17 measured runs](../archive/reference-experiment/benchmark-results.json) · [Version pins](../archive/reference-experiment/versions.json) · [Original task specification](../prompts/long-context-inference-benchmark.md)
+[Reference machine](../docs/reference-deployment.md#reference-hardware) · [17 measured runs](../archive/reference-experiment/benchmark-results.json) · [Version pins](../archive/reference-experiment/versions.json) · [Original task specification](../prompts/long-context-inference-benchmark.md)
+
+For new measurements, [choose a benchmark mode](../docs/benchmark-modes.md). The tables below describe the original experiment.
 
 ## Single-stream results
 

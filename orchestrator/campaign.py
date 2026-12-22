@@ -2,6 +2,7 @@
 
 import argparse
 import fcntl
+import json
 import math
 import os
 import subprocess
@@ -10,7 +11,7 @@ import uuid
 from pathlib import Path
 
 from checkpoints import atomic, load, open_database, write
-from make_plan import build
+from make_plan import MODES, build, mode_plan
 from scheduler import SERVICE, worker
 from workspace import job_index, prepare_notes
 
@@ -57,7 +58,7 @@ def validate_plan(plan):
         raise ValueError("Empty plan")
 
 
-def initialize(folder, source):
+def initialize(folder, source, mode=None):
     plan_path = folder / "plan.json"
 
     if plan_path.exists():
@@ -68,7 +69,11 @@ def initialize(folder, source):
             "Existing campaign evidence found. Restore its plan or archive the workspace first."
         )
 
-    plan = load(Path(source)) if source else build()
+    if mode:
+        plan = mode_plan(mode)
+    else:
+        plan = load(Path(source)) if source else build()
+
     validate_plan(plan)
     plan["id"] = uuid.uuid4().hex
 
@@ -139,6 +144,7 @@ def parse_args():
     parser.add_argument(
         "action",
         choices=[
+            "preview",
             "prepare",
             "init",
             "worker",
@@ -154,7 +160,16 @@ def parse_args():
     parser.add_argument("value", nargs="?")
     parser.add_argument("--foreground", action="store_true")
 
-    return parser.parse_args()
+    parser.add_argument("--mode", choices=MODES)
+    options = parser.parse_args()
+
+    if options.mode and (options.action not in ("init", "preview") or options.value):
+        parser.error("Use --mode with preview or init without a plan file")
+
+    if options.action == "preview" and options.value:
+        parser.error("Choose a preset with --mode")
+
+    return options
 
 
 def run_exclusive(folder, options):
@@ -171,7 +186,7 @@ def run_exclusive(folder, options):
             return
 
         if options.action == "init":
-            return initialize(folder, options.value)
+            return initialize(folder, options.value, options.mode)
 
         return retry_failed(folder, options.value)
 
@@ -179,6 +194,15 @@ def run_exclusive(folder, options):
 def main():
     os.umask(0o077)
     options = parse_args()
+    if options.action == "preview" or options.mode == "skip":
+        modes = [options.mode] if options.mode else MODES
+        print(
+            json.dumps(
+                {name: {"description": MODES[name], **mode_plan(name)} for name in modes}, indent=2
+            )
+        )
+        return
+
     folder = HOME
     folder.mkdir(parents=True, exist_ok=True)
     plan_path = folder / "plan.json"

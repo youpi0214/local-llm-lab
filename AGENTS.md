@@ -28,6 +28,14 @@ Respect existing configurations, repository restrictions and credentials. Keep p
 
 For a running Basalt or OpenCode installation, follow [the deployment manager](docs/deployments.md). Start with read-only checks. Report configuration drift before applying any update. The local routing module starts with consultations off for new users. Do not enable external advice without an explicit choice. Use [the contribution checklist](CONTRIBUTING.md) for changes to the toolkit.
 
+## Before a new benchmark
+
+Read [benchmark modes](docs/benchmark-modes.md). Ask which decision needs evidence.
+Offer skip, Quick on an existing service, Standard for a configuration comparison
+or Comprehensive for longer inputs. Preview first. Confirm the chosen workload,
+available maintenance window and target machine before launching jobs. Keep
+reports private and distinguish simulated checks, measured results and unknowns.
+
 ## First steps on every campaign return
 
 1. Read the [README](README.md) and [recovery guide](docs/recovery.md). Inspect `~/.local/state/ai-campaign/` for a saved plan, state, report and job database. If the campaign exists, run `python3 orchestrator/campaign.py status` from the matching checkout.

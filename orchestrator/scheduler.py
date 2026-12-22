@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import uuid
+from contextlib import nullcontext
 from pathlib import Path
 from typing import TextIO
 
@@ -25,6 +26,9 @@ from checkpoints import (
     seal_result,
     write,
 )
+from comparison import render
+from outcomes import MODES
+from sampling import measure
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -150,6 +154,7 @@ class Campaign:
 
     def __init__(self, folder: Path, lock: TextIO, plan: dict) -> None:
         self.folder, self.lock, self.plan = folder, lock, plan
+        self.mode = plan.get("benchmark_mode")
         self.db = open_database(folder)
         self.rows = {}
         self.cache = {}
@@ -189,11 +194,19 @@ class Campaign:
         write(self.folder / "STATE.json", state)
         self.write_report(phase, progress)
 
+        if self.mode in MODES:
+            markdown, html = render(
+                self.mode, progress, simulated=self.plan.get("simulated", False)
+            )
+            atomic(self.folder / "comparison.md", markdown)
+            atomic(self.folder / "comparison.html", html)
+
     def write_report(self, phase: str, progress: dict) -> None:
         """Render the progress table with evidence paths."""
 
         lines = [
-            "# Campaign " + self.plan["id"],
+            ("# SIMULATED campaign " if self.plan.get("simulated") else "# Campaign ")
+            + self.plan["id"],
             "",
             phase,
             "",
@@ -373,14 +386,15 @@ class Campaign:
         print(job["name"], "attempt", number, flush=True)
 
         try:
-            code = self.launch(job, attempt, timeout)
+            with measure() if self.mode in MODES else nullcontext() as peaks:
+                code = self.launch(job, attempt, timeout)
         except OSError:
             finish_attempt(self.db, key, number, 1, "failed", "launch failed")
 
             return
 
         if code == 0:
-            self.save_result(identity, row, attempt)
+            self.save_result(identity, row, attempt, peaks)
 
             return
 
@@ -397,7 +411,7 @@ class Campaign:
         if code == 75 and not self.held():
             time.sleep(1)
 
-    def save_result(self, identity: dict, row: dict, attempt: Path) -> None:
+    def save_result(self, identity: dict, row: dict, attempt: Path, peaks: dict | None) -> None:
         """Validate and seal the result before marking it complete."""
 
         key = row["id"]
@@ -408,7 +422,7 @@ class Campaign:
             if hashes(job, self.cache) != identity["inputs"]:
                 raise ValueError("inputs changed")
 
-            document = seal_result(attempt, key, job.get("artifacts", []))
+            document = seal_result(attempt, key, job.get("artifacts", []), peaks)
         except (ValueError, KeyError, TypeError, OSError):
             finish_attempt(self.db, key, number, 0, "failed", "invalid output or changed input")
 
@@ -466,6 +480,9 @@ class Campaign:
             print("Pause or stop requested. Use resume.")
 
             return 0
+
+        if self.plan.get("simulated"):
+            print("SIMULATED campaign", flush=True)
 
         self.publish("verifying")
 

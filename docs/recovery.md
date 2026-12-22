@@ -50,7 +50,7 @@ A failed quality check is a valid measurement. The selector advances the fastest
 
 The [user unit](../services/ai-campaign.service) starts independently of the terminal. It retries an unexpected worker failure after 12 seconds with a systemd start limit. The worker lock also covers job cleanup. A separate guard watches a pipe from the worker and terminates the owned job process group if that pipe closes.
 
-For boot startup, install the service as in the README, then optionally enable it and user lingering.
+For boot startup, install the service using the [reference guide](reference-deployment.md#checkpointed-campaign), then optionally enable it and user lingering.
 
 ```bash
 systemctl --user enable ai-campaign.service

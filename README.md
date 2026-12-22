@@ -7,7 +7,7 @@
 [![Latest release](https://img.shields.io/github/v/release/youpi0214/local-llm-lab)](https://github.com/youpi0214/local-llm-lab/releases)
 [![Tests on main](https://github.com/youpi0214/local-llm-lab/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/youpi0214/local-llm-lab/actions/workflows/tests.yml)
 
-[Get started](#start-with-your-own-agent) · [Compatibility](#what-can-my-machine-run) · [Guides](#find-your-starting-point) · [Benchmarks](benchmarks/README.md) · [Contribute](CONTRIBUTING.md)
+[Get started](#start-with-your-own-agent) · [Compatibility](#what-can-my-machine-run) · [Guides](#find-your-starting-point) · [Benchmarks](docs/benchmark-modes.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -75,6 +75,19 @@ flowchart TD
     C --> G[OpenCode or Open WebUI]
     G --> H[Local inference]
 ```
+
+## Choose a benchmark
+
+Preview the options on the Linux inference host. This command creates no campaign.
+
+```sh
+python3 -B orchestrator/campaign.py preview
+```
+
+**Quick** checks a patch choice and tool call on your running server.
+**Standard** compares four configurations. **Comprehensive** adds two
+long-context checks. **Skip** leaves the system alone. The larger modes need
+a reserved GPU. [Choose a mode and read your private reports](docs/benchmark-modes.md).
 
 ## Find your starting point
 

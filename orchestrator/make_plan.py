@@ -65,5 +65,39 @@ def build():
     return {"jobs": jobs}
 
 
+MODES = {
+    "skip": "Do not create a campaign or contact a model.",
+    "quick": "One small patch-selection tool call on the running local Qwen4 service.",
+    "standard": "Reserve the GPU for four sequential cold 128K configuration screens.",
+    "comprehensive": "Run Standard plus two 232K checks on the fastest passing screen.",
+}
+
+
+def mode_plan(mode: str) -> dict:
+    if mode == "skip":
+        jobs = []
+    elif mode == "quick":
+        jobs = [
+            {
+                "name": "basalt-quick",
+                "script": "benchmarks/quick.py",
+                "timeout": 180,
+                "stall": 150,
+            }
+        ]
+    elif mode in ("standard", "comprehensive"):
+        jobs = build()["jobs"]
+
+        if mode == "standard":
+            jobs = [job for job in jobs if not job.get("select")]
+    else:
+        raise ValueError("Unknown benchmark mode")
+
+    for job in jobs:
+        job["files"] = [*job.get("files", []), "orchestrator/sampling.py"]
+
+    return {"benchmark_mode": mode, "jobs": jobs}
+
+
 if __name__ == "__main__":
     print(json.dumps(build(), indent=2))
