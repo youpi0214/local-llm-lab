@@ -13,6 +13,7 @@ For a read-only first look run `python3 -B -m lab discover` and `python3 -B -m l
 | Goal | Guide |
 |---|---|
 | Choose a client, single computer or dedicated server | [Discovery and model catalog](docs/onboarding.md) |
+| Adopt a linked Basalt user service without restarting inference | [Preview, verify and roll back](docs/deployments.md#adopt-a-linked-basalt-service) |
 | Reuse a running installation and detect drift | [Deployment manager and support matrix](docs/deployments.md) |
 | Keep coding local with optional specialist advice | [OpenCode routing](modules/opencode/README.md) |
 | Add and verify a different hardware or model profile | [Contributing](CONTRIBUTING.md) |

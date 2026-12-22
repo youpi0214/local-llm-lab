@@ -50,6 +50,56 @@ python3 -B -m lab.deploy server
 
 Alternatively supply `--profile PATH`. The check verifies the specified services and calls the existing loopback Basalt check on port 18730. This covers the pinned model alias, context, authentication, discovery and effective temperature. A different engine needs its own health adapter. This check does not load a model, invoke web search, tune inference or prove successful chat generation. A positive service state by itself does not verify the WebUI frontend. Follow the selected integration's own checks.
 
+### Adopt a linked Basalt service
+
+Use this path on a Linux server that already serves the reference Qwen4 profile. The manager transfers ownership of the systemd links to a private copy of your existing unit. Keep the original service file, engine, libraries, model files, key and production configuration in place. The original directory remains a runtime dependency. Do not delete or rename it.
+
+The first entry in the private profile must identify a linked service under `~/.config/systemd/user/`. Its single direct `basalt serve` command must supply `--config` and `--api-key-file` with absolute or `%h/` paths. The key must match the profile. The optional boot link is under `default.target.wants/`. Review any other enablement links manually. Additional listed services receive health checks only. Regular unit files, wrappers, drop-ins and other engines can continue using their existing management tools.
+
+#### Preview
+
+Run from a trusted checkout on the server. Review the original service privately, including its executable, environment and dependencies. Check for unrelated pending user-unit changes before reloading systemd. Do not paste unit contents into a chat or commit them.
+
+```sh
+python3 -B -m lab.deploy server
+python3 -B -m lab.server preview
+```
+
+Preview checks the active unit, profile, production inputs and authenticated endpoint. It reports the number of links that would change. Resolve unexpected paths, pending reloads and health failures before proceeding.
+
+#### Adopt and verify
+
+After approval, record the existing process ID and enablement state. Substitute the first service name from your private profile.
+
+```sh
+unit=basalt.service
+systemctl --user show "$unit" -p MainPID -p UnitFileState
+python3 -B -m lab.server adopt
+systemctl --user daemon-reload
+python3 -B -m lab.server status
+systemctl --user show "$unit" -p MainPID -p UnitFileState -p NeedDaemonReload
+```
+
+The process ID and enablement should be unchanged and `NeedDaemonReload` should be `no`. Reloading refreshes the user manager's unit definitions. It does not restart inference. Repeat adoption checks the same baseline. Use `scripts/check.py --key-file PATH --chat` for an optional real chat, streaming and tool-call test. This can load the model.
+
+#### Recovery
+
+The private directory `~/.local/state/local-llm-lab/server/` holds one managed service, a lock and the journal `current.json`. Keep it private and persistent. The journal records the original link targets and hashes of the unit, profile and production configuration. The manager never copies the key file. It does not fingerprint model weights or engine binaries.
+
+Each link replacement is atomic. A failed adoption attempts to put the changed links back. After an interruption, run `status` and use `adopt` to finish or `rollback` to restore the recorded links. When a file or link has drifted, inspect and reconcile the differences privately. Do not overwrite a user's edits to make a check pass.
+
+```sh
+python3 -B -m lab.server rollback
+systemctl --user daemon-reload
+python3 -B -m lab.deploy server
+```
+
+Rollback archives the journal as `restored.json` and retains the private unit copy. If the endpoint is unavailable, rollback reports the health failure after restoring the links. Check the original links and refresh systemd before diagnosing the outage. Use the read-only server check after rollback.
+
+#### Verification coverage
+
+Run `python3 -m unittest discover -s tests -p test_server.py` for disposable filesystem tests with simulated systemd and health checks. These exercise adoption, repeated runs, configuration drift, failed link replacement, interruptions and rollback. The reference tower also passed live adoption, unit validation, user manager reload, unchanged process and enablement checks, authenticated discovery, chat, streaming and tool calls. Live rollback and reboot were not exercised.
+
 ## Support matrix
 
 | Capability | Evidence |
