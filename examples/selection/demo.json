@@ -1,0 +1,35 @@
+{
+  "synthetic": true,
+  "role": "chat",
+  "context": 16384,
+  "concurrency": 1,
+  "results": {
+    "llama.cpp/qwen3-4b-q4_k_m/cpu": {
+      "suite": "fictional-chat-cpu-v1",
+      "evidence": "measured",
+      "source": "Synthetic demonstration only",
+      "quality_pct": 70,
+      "tokens_per_second": 32,
+      "ttft_ms": 300,
+      "watts": 66
+    },
+    "llama.cpp/qwen3-4b-q8_0/cpu": {
+      "suite": "fictional-chat-cpu-v1",
+      "evidence": "measured",
+      "source": "Synthetic demonstration only",
+      "quality_pct": 78,
+      "tokens_per_second": 21,
+      "ttft_ms": 430,
+      "watts": 81
+    },
+    "llama.cpp/qwen3-8b-q4_k_m/cpu": {
+      "suite": "fictional-chat-cpu-v1",
+      "evidence": "measured",
+      "source": "Synthetic demonstration only",
+      "quality_pct": 92,
+      "tokens_per_second": 14,
+      "ttft_ms": 510,
+      "watts": 93
+    }
+  }
+}

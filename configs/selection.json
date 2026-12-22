@@ -1,0 +1,272 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "id": "basalt/qwen4",
+      "engine": "basalt",
+      "status": "reference",
+      "roles": [
+        "coding",
+        "chat",
+        "agent"
+      ],
+      "context": 262144,
+      "requirements": {
+        "os": [
+          "Linux"
+        ],
+        "arch": [
+          "x86_64",
+          "amd64"
+        ],
+        "avx2": true,
+        "free_disk_mib": 40960,
+        "gpu_vendor": "nvidia",
+        "compute_cap": [
+          "12.0"
+        ],
+        "vram_mib": 15269,
+        "ram_mib": 29825
+      },
+      "review": [
+        "Confirm driver and runtime libraries against the quick start",
+        "Check free VRAM on GPU 0 and host RAM under load",
+        "Verify the service port and sampling preference"
+      ],
+      "model": "Qwen4-35B-A3B",
+      "quantization": "NVFP4",
+      "backends": [
+        "hybrid"
+      ],
+      "source": "configs/assets.json",
+      "license": "Review upstream terms",
+      "base_mib": 27777,
+      "kv_kib": 0,
+      "concurrency": 1,
+      "privacy": "local",
+      "api_usd": 0,
+      "peak_source": "docs/reference-deployment.md",
+      "peak_input": 232000
+    },
+    {
+      "id": "llama.cpp/coder-1.5b-q4_k_m",
+      "engine": "llama.cpp",
+      "model": "Qwen2.5-Coder-1.5B-Instruct",
+      "quantization": "Q4_K_M",
+      "status": "experimental",
+      "roles": [
+        "coding"
+      ],
+      "context": 32768,
+      "source": "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/tree/f86cb2c1fa58255f8052cc32aeede1b7482d4361",
+      "license": "Apache-2.0",
+      "backends": [
+        "cpu",
+        "cuda",
+        "vulkan",
+        "metal"
+      ],
+      "requirements": {
+        "free_disk_mib": 3114
+      },
+      "base_mib": 2090,
+      "kv_kib": 32,
+      "concurrency": 1,
+      "privacy": "local",
+      "api_usd": 0,
+      "review": [
+        "Verify runtime build, template, license and free memory under load",
+        "Test tool calling separately before agent use"
+      ]
+    },
+    {
+      "id": "llama.cpp/coder-1.5b-q8_0",
+      "engine": "llama.cpp",
+      "model": "Qwen2.5-Coder-1.5B-Instruct",
+      "quantization": "Q8_0",
+      "status": "experimental",
+      "roles": [
+        "coding"
+      ],
+      "context": 32768,
+      "source": "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/tree/f86cb2c1fa58255f8052cc32aeede1b7482d4361",
+      "license": "Apache-2.0",
+      "backends": [
+        "cpu",
+        "cuda",
+        "vulkan",
+        "metal"
+      ],
+      "requirements": {
+        "free_disk_mib": 3855
+      },
+      "base_mib": 2831,
+      "kv_kib": 32,
+      "concurrency": 1,
+      "privacy": "local",
+      "api_usd": 0,
+      "review": [
+        "Verify runtime build, template, license and free memory under load",
+        "Test tool calling separately before agent use"
+      ]
+    },
+    {
+      "id": "llama.cpp/coder-7b-q4_k_m",
+      "engine": "llama.cpp",
+      "model": "Qwen2.5-Coder-7B-Instruct",
+      "quantization": "Q4_K_M",
+      "status": "experimental",
+      "roles": [
+        "coding"
+      ],
+      "context": 32768,
+      "source": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/tree/13fb94bfda8c8cf22497dc57b78f391a9acb426a",
+      "license": "Apache-2.0",
+      "backends": [
+        "cpu",
+        "cuda",
+        "vulkan",
+        "metal"
+      ],
+      "requirements": {
+        "free_disk_mib": 6515
+      },
+      "base_mib": 5491,
+      "kv_kib": 64,
+      "concurrency": 1,
+      "privacy": "local",
+      "api_usd": 0,
+      "review": [
+        "Verify runtime build, template, license and free memory under load",
+        "Test tool calling separately before agent use"
+      ]
+    },
+    {
+      "id": "llama.cpp/qwen3-4b-q4_k_m",
+      "engine": "llama.cpp",
+      "model": "Qwen3-4B",
+      "quantization": "Q4_K_M",
+      "status": "experimental",
+      "roles": [
+        "chat",
+        "agent",
+        "coding"
+      ],
+      "context": 32768,
+      "source": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/tree/bc640142c66e1fdd12af0bd68f40445458f3869b",
+      "license": "Apache-2.0",
+      "backends": [
+        "cpu",
+        "cuda",
+        "vulkan",
+        "metal"
+      ],
+      "requirements": {
+        "free_disk_mib": 4430
+      },
+      "base_mib": 3406,
+      "kv_kib": 160,
+      "concurrency": 1,
+      "privacy": "local",
+      "api_usd": 0,
+      "review": [
+        "Verify runtime build, template, license and free memory under load",
+        "Test tool calling separately before agent use"
+      ]
+    },
+    {
+      "id": "llama.cpp/qwen3-4b-q8_0",
+      "engine": "llama.cpp",
+      "model": "Qwen3-4B",
+      "quantization": "Q8_0",
+      "status": "experimental",
+      "roles": [
+        "chat",
+        "agent",
+        "coding"
+      ],
+      "context": 32768,
+      "source": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/tree/bc640142c66e1fdd12af0bd68f40445458f3869b",
+      "license": "Apache-2.0",
+      "backends": [
+        "cpu",
+        "cuda",
+        "vulkan",
+        "metal"
+      ],
+      "requirements": {
+        "free_disk_mib": 6131
+      },
+      "base_mib": 5107,
+      "kv_kib": 160,
+      "concurrency": 1,
+      "privacy": "local",
+      "api_usd": 0,
+      "review": [
+        "Verify runtime build, template, license and free memory under load",
+        "Test tool calling separately before agent use"
+      ]
+    },
+    {
+      "id": "llama.cpp/qwen3-8b-q4_k_m",
+      "engine": "llama.cpp",
+      "model": "Qwen3-8B",
+      "quantization": "Q4_K_M",
+      "status": "experimental",
+      "roles": [
+        "chat",
+        "agent",
+        "coding"
+      ],
+      "context": 32768,
+      "source": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/tree/7c41481f57cb95916b40956ab2f0b139b296d974",
+      "license": "Apache-2.0",
+      "backends": [
+        "cpu",
+        "cuda",
+        "vulkan",
+        "metal"
+      ],
+      "requirements": {
+        "free_disk_mib": 6843
+      },
+      "base_mib": 5819,
+      "kv_kib": 160,
+      "concurrency": 1,
+      "privacy": "local",
+      "api_usd": 0,
+      "review": [
+        "Verify runtime build, template, license and free memory under load",
+        "Test tool calling separately before agent use"
+      ]
+    },
+    {
+      "id": "mlx-lm/coder-7b-4bit",
+      "engine": "mlx-lm",
+      "model": "Qwen2.5-Coder-7B-Instruct",
+      "quantization": "4bit",
+      "status": "experimental",
+      "roles": [
+        "coding"
+      ],
+      "context": 32768,
+      "source": "https://huggingface.co/mlx-community/Qwen2.5-Coder-7B-Instruct-4bit/tree/019cc73c45c770444708a6dd8690c66243cc5c80",
+      "license": "Apache-2.0",
+      "backends": [
+        "metal"
+      ],
+      "requirements": {
+        "free_disk_mib": 6134
+      },
+      "base_mib": 5110,
+      "kv_kib": 64,
+      "concurrency": 1,
+      "privacy": "local",
+      "api_usd": 0,
+      "review": [
+        "Verify runtime build, template, license and free memory under load",
+        "Test tool calling separately before agent use"
+      ]
+    }
+  ]
+}
