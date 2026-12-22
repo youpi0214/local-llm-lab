@@ -1,5 +1,8 @@
 name: Offline checks
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
 jobs:
@@ -37,10 +40,14 @@ jobs:
       - name: Validate incoming commits and new source files
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
         run: |
           export PATH="$NODE_PATH/.bin:$PATH"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            printf '%s\n' "$PR_TITLE" | commitlint
+          fi
           base=$(git merge-base "$BASE" "$HEAD_SHA")
           commitlint --from "$base" --to "$HEAD_SHA"
           python3 scripts/check_quality.py "$base" "$HEAD_SHA"
