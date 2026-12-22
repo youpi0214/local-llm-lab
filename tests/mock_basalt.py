@@ -13,24 +13,25 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Authorization") != "Bearer " + key:
             self.send_error(401)
+
             return
+
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(
-            json.dumps({"loaded": True, "data": [{"id": "qwen4"}]}).encode()
-        )
+        self.wfile.write(json.dumps({"loaded": True, "data": [{"id": "qwen4"}]}).encode())
 
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if (
-            request["model"] != "qwen4"
-            or self.headers.get("Authorization") != "Bearer " + key
-        ):
+
+        if request["model"] != "qwen4" or self.headers.get("Authorization") != "Bearer " + key:
             self.send_error(400)
+
             return
+
         self.send_response(200)
         self.end_headers()
         answer = json.loads(Path("answer.json").read_text())
+
         for delta in [
             {"reasoning_content": "fixture"},
             {
@@ -46,6 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         ]:
             event = {"choices": [{"delta": delta, "finish_reason": "tool_calls"}]}
             self.wfile.write(b"data: " + json.dumps(event).encode() + b"\n\n")
+
         self.wfile.write(
             b'data: {"usage":{"completion_tokens":500,"prompt_tokens":128000,"prompt_tokens_details":{"cached_tokens":0}}}\n\ndata: [DONE]\n\n'
         )

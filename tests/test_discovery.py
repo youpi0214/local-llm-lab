@@ -30,10 +30,7 @@ CPUINFO_NO_AVX2 = "processor\t: 0\nflags\t\t: fpu vme de sse2\n"
 
 CPUINFO_NO_FLAGS = "processor\t: 0\nprocessor\t: 1\n"
 
-NVIDIA_CSV = (
-    "NVIDIA GeForce RTX 4090, 24576, 8.9\n"
-    "NVIDIA H100 80GB HBM3, 81559, [N/A]\n"
-)
+NVIDIA_CSV = "NVIDIA GeForce RTX 4090, 24576, 8.9\nNVIDIA H100 80GB HBM3, 81559, [N/A]\n"
 
 EXPECTED_KEYS = {
     "os",
@@ -100,8 +97,10 @@ class ParserTests(unittest.TestCase):
 class SubprocessTests(unittest.TestCase):
     def test_run_passes_bounded_timeout(self):
         proc = types.SimpleNamespace(returncode=0, stdout="ok\n")
+
         with mock.patch.object(discovery.subprocess, "run", return_value=proc) as run:
             self.assertEqual(discovery._run(["true"]), "ok\n")
+
         self.assertGreaterEqual(run.call_args.kwargs["timeout"], 0)
         self.assertLessEqual(run.call_args.kwargs["timeout"], discovery.SUBPROCESS_TIMEOUT)
 
@@ -110,13 +109,12 @@ class SubprocessTests(unittest.TestCase):
             FileNotFoundError,
             subprocess.TimeoutExpired(cmd="nvidia-smi", timeout=5),
         ):
-            with mock.patch.object(
-                discovery.subprocess, "run", side_effect=side_effect
-            ):
+            with mock.patch.object(discovery.subprocess, "run", side_effect=side_effect):
                 self.assertIsNone(discovery._run(["x"]))
 
     def test_run_nonzero_exit_returns_none(self):
         proc = types.SimpleNamespace(returncode=1, stdout="")
+
         with mock.patch.object(discovery.subprocess, "run", return_value=proc):
             self.assertIsNone(discovery._run(["x"]))
 
@@ -125,6 +123,7 @@ class NvidiaTests(unittest.TestCase):
     def test_csv_rows_parsed(self):
         with mock.patch.object(discovery, "_run", return_value=NVIDIA_CSV):
             gpus = discovery._nvidia_gpus()
+
         self.assertEqual(
             gpus,
             [
@@ -146,21 +145,20 @@ class NvidiaTests(unittest.TestCase):
     def test_query_never_requests_identifiers(self):
         with mock.patch.object(discovery, "_run", return_value="") as run:
             discovery._nvidia_gpus()
+
         query = run.call_args.args[0]
+
         self.assertNotIn("serial", " ".join(query).lower())
         self.assertNotIn("uuid", " ".join(query).lower())
 
     def test_missing_utility_is_unknown_not_absent(self):
-        with mock.patch.object(
-            discovery.subprocess, "run", side_effect=FileNotFoundError
-        ):
+        with mock.patch.object(discovery.subprocess, "run", side_effect=FileNotFoundError):
             self.assertEqual(discovery._nvidia_gpus(), [])
 
     def test_malformed_rows_are_skipped(self):
-        with mock.patch.object(
-            discovery, "_run", return_value="short,row\nGPU X, [N/A], 9.0\n"
-        ):
+        with mock.patch.object(discovery, "_run", return_value="short,row\nGPU X, [N/A], 9.0\n"):
             gpus = discovery._nvidia_gpus()
+
         self.assertEqual(len(gpus), 1)
         self.assertIsNone(gpus[0]["vram_mib"])
 
@@ -176,9 +174,7 @@ class LinuxDiscoverTests(unittest.TestCase):
                 side_effect=_fake_read_text(files or {}),
             ),
             mock.patch.object(discovery, "_run", return_value=None),
-            mock.patch.object(
-                discovery.shutil, "which", side_effect=_fake_which(which_available)
-            ),
+            mock.patch.object(discovery.shutil, "which", side_effect=_fake_which(which_available)),
             mock.patch.object(
                 discovery.shutil, "disk_usage", return_value=_fake_disk_usage(disk_free)
             ),
@@ -187,11 +183,14 @@ class LinuxDiscoverTests(unittest.TestCase):
             return discovery.discover(tools=("git", "nvidia-smi"))
 
     def test_integrated_and_discrete(self):
-        result = self._discover(files={
-            "/sys/class/drm/card0/device/vendor": "0x8086",
-            "/sys/class/drm/card1/device/vendor": "0x1002",
-            "/sys/class/drm/card1/device/mem_info_vram_total": str(8 * 1024**3),
-        })
+        result = self._discover(
+            files={
+                "/sys/class/drm/card0/device/vendor": "0x8086",
+                "/sys/class/drm/card1/device/vendor": "0x1002",
+                "/sys/class/drm/card1/device/mem_info_vram_total": str(8 * 1024**3),
+            }
+        )
+
         self.assertEqual([g["vendor"] for g in result["gpus"]], ["Intel", "AMD"])
         self.assertEqual([g["vram_mib"] for g in result["gpus"]], [None, 8192])
 
@@ -200,6 +199,7 @@ class LinuxDiscoverTests(unittest.TestCase):
             files={"/proc/meminfo": MEMINFO, "/proc/cpuinfo": CPUINFO_X86},
             which_available=("git",),
         )
+
         self.assertEqual(result["os"], "Linux")
         self.assertEqual(result["arch"], "x86_64")
         self.assertEqual(result["ram_mib"], 16)
@@ -210,6 +210,7 @@ class LinuxDiscoverTests(unittest.TestCase):
 
     def test_missing_proc_files_are_unknown(self):
         result = self._discover()
+
         self.assertIsNone(result["ram_mib"])
         self.assertIsNone(result["avx2"])
         # Falls back to os.cpu_count() when /proc/cpuinfo is unavailable.
@@ -219,6 +220,7 @@ class LinuxDiscoverTests(unittest.TestCase):
         # nvidia-smi unavailable: empty list means "not detected", and the
         # tool is simply absent from the tools list — no absence claim made.
         result = self._discover(which_available=())
+
         self.assertEqual(result["gpus"], [])
         self.assertNotIn("nvidia-smi", result["tools"])
 
@@ -247,6 +249,7 @@ class DarwinDiscoverTests(unittest.TestCase):
                 return None if memsize is None else str(memsize)
             if args == ["-n", "machdep.cpu.leaf7_features"]:
                 return leaf7
+
             return None
 
         with (
@@ -254,9 +257,7 @@ class DarwinDiscoverTests(unittest.TestCase):
             mock.patch.object(discovery.platform, "machine", return_value="arm64"),
             mock.patch.object(discovery, "_sysctl", side_effect=sysctl),
             mock.patch.object(discovery, "_run", return_value=None),
-            mock.patch.object(
-                discovery.shutil, "which", side_effect=_fake_which(())
-            ),
+            mock.patch.object(discovery.shutil, "which", side_effect=_fake_which(())),
             mock.patch.object(
                 discovery.shutil,
                 "disk_usage",
@@ -267,13 +268,12 @@ class DarwinDiscoverTests(unittest.TestCase):
             return discovery.discover(tools=())
 
     def test_intel_mac_with_avx2(self):
-        with mock.patch.object(
-            discovery.platform, "machine", return_value="x86_64"
-        ):
+        with mock.patch.object(discovery.platform, "machine", return_value="x86_64"):
             result = self._discover(
                 memsize=16 * 1024 * 1024 * 1024,
                 leaf7="SMEP AVX2 FSGSBASE\n",
             )
+
         self.assertEqual(result["os"], "Darwin")
         self.assertEqual(result["ram_mib"], 16 * 1024)
         self.assertTrue(result["avx2"])
@@ -281,11 +281,13 @@ class DarwinDiscoverTests(unittest.TestCase):
 
     def test_apple_silicon_avx2_is_unknown(self):
         result = self._discover(memsize=32 * 1024 * 1024 * 1024, leaf7=None)
+
         self.assertIsNone(result["avx2"])
         self.assertEqual(result["ram_mib"], 32 * 1024)
 
     def test_missing_sysctl_is_unknown(self):
         result = self._discover()
+
         self.assertIsNone(result["ram_mib"])
         self.assertIsNone(result["avx2"])
 
@@ -297,9 +299,7 @@ class WindowsDiscoverTests(unittest.TestCase):
             mock.patch.object(discovery.platform, "machine", return_value="AMD64"),
             mock.patch.object(discovery, "_windows_ram_mib", return_value=32000),
             mock.patch.object(discovery, "_run", return_value=None),
-            mock.patch.object(
-                discovery.shutil, "which", side_effect=_fake_which(("git",))
-            ),
+            mock.patch.object(discovery.shutil, "which", side_effect=_fake_which(("git",))),
             mock.patch.object(
                 discovery.shutil,
                 "disk_usage",
@@ -308,6 +308,7 @@ class WindowsDiscoverTests(unittest.TestCase):
             mock.patch.object(discovery.os, "cpu_count", return_value=16),
         ):
             result = discovery.discover(tools=("git",))
+
         self.assertEqual(result["os"], "Windows")
         self.assertEqual(result["arch"], "amd64")
         self.assertEqual(result["ram_mib"], 32000)
@@ -331,9 +332,7 @@ class ContractTests(unittest.TestCase):
                 return_value=_fake_disk_usage(1024 * 1024),
             ),
             mock.patch.object(discovery.os, "cpu_count", return_value=None),
-            mock.patch.dict(
-                os.environ, {"HOME": "/home/secret-user", "USER": "secret-user"}
-            ),
+            mock.patch.dict(os.environ, {"HOME": "/home/secret-user", "USER": "secret-user"}),
         ):
             return discovery.discover(tools=("git",))
 
@@ -348,6 +347,7 @@ class ContractTests(unittest.TestCase):
         ):
             result = self._quiet_discover(os_name, machine)
             blob = json.dumps(result).lower()
+
             self.assertNotIn("secret", blob)
             self.assertNotIn("secret-host", blob)
             self.assertNotIn("/home/", blob)
@@ -357,6 +357,7 @@ class ContractTests(unittest.TestCase):
         # discovery must not touch sockets, URLs, or the filesystem for writes.
         with open(discovery.__file__, encoding="utf-8") as f:
             source = f.read()
+
         for forbidden in ("socket", "urllib", "requests", "http.client"):
             self.assertNotIn(forbidden, source)
 

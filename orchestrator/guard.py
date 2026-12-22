@@ -21,6 +21,7 @@ def request_stop(*_):
 
 def terminate_group(process):
     """Clean up descendants even when their direct parent has already exited."""
+
     with contextlib.suppress(ProcessLookupError):
         os.killpg(process.pid, signal.SIGTERM)
 
@@ -45,9 +46,7 @@ def watch(process, folder, timeout, stall):
             return INTERRUPTED
 
         now = time.monotonic()
-        timestamps = tuple(
-            file.stat().st_mtime_ns if file.exists() else 0 for file in files
-        )
+        timestamps = tuple(file.stat().st_mtime_ns if file.exists() else 0 for file in files)
 
         if timestamps != previous:
             previous = timestamps

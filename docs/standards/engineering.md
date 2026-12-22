@@ -17,6 +17,12 @@ Prefer early returns, small functions and a clear sequence of steps. Aim for at 
 
 Document the public contract of each module, class and function. Explain invariants, side effects and recovery decisions where they matter. Errors should identify the failed operation and a useful next step. Preserve the underlying exception when safe. Keep credentials, prompts and host details out of diagnostics.
 
+### Make the steps visible
+
+Use one blank line after a function docstring and between logical steps. Separate preparation, independent guards, loops, side effects and the final return. Keep a guard with its exit and a sequence of closely related checks together. In tests, separate setup, action and verification.
+
+Keep docstrings concise. Simplify confusing logic before explaining it. Reserve comments for non-obvious decisions, constraints or trade-offs that remain. Skip section banners and comments that repeat the code.
+
 ### Python
 
 Use the standard library on Python 3.12+ when feasible. Annotate new function signatures, including return types. Prefer pathlib, explicit subprocess arguments, timeouts and narrow exception handling. Keep network, disk and process operations separate from pure decisions. Use Ruff formatting and linting with a 100-column target.
@@ -24,6 +30,7 @@ Use the standard library on Python 3.12+ when feasible. Annotate new function si
 ```python
 def has_enough_memory(available_mib: int | None, required_mib: int) -> bool | None:
     """Return None when the probe could not establish available memory."""
+
     if available_mib is None:
         return None
 

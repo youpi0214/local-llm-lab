@@ -58,6 +58,7 @@ class StreamResult:
         if thought or delta.get("content") or delta.get("tool_calls"):
             if self.first is None:
                 self.first = elapsed
+
             self.last = elapsed
 
         for call in delta.get("tool_calls", []):
@@ -104,6 +105,7 @@ def score(case, stream, start):
 
     for line in stream:
         elapsed = time.monotonic() - start
+
         if not line.startswith(b"data:"):
             continue
 
@@ -127,6 +129,7 @@ if __name__ == "__main__":
     opts = parser.parse_args()
 
     body = json.dumps(payload(opts.case)).encode()
+
     if opts.dry_run:
         print("Synthetic request bytes", len(body))
         raise SystemExit
@@ -143,6 +146,7 @@ if __name__ == "__main__":
     )
 
     response = conn.getresponse()
+
     if response.status != 200:
         raise SystemExit(f"HTTP {response.status}")
 

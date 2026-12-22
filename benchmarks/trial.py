@@ -23,6 +23,7 @@ TRANSIENT_ERROR = 75
 
 def prepare_config(folder: Path, kv: str, drafter: str) -> int:
     """Use an independent port and leave the installed service config untouched."""
+
     config = json.loads(CONFIG.read_text())
     model = config["models"][0]
     model.update(model=str(DATA / model["model"]), vision="off", kv=kv, drafter=drafter)
@@ -42,6 +43,7 @@ def shutdown(process):
         return
 
     process.terminate()
+
     try:
         process.wait(timeout=10)
     except subprocess.TimeoutExpired:
@@ -68,9 +70,8 @@ def server(folder, key):
 
     try:
         with (folder / "server.log").open("wb") as log:
-            process = subprocess.Popen(
-                command, cwd=DATA / "runtime", stdout=log, stderr=log
-            )
+            process = subprocess.Popen(command, cwd=DATA / "runtime", stdout=log, stderr=log)
+
             try:
                 yield process
             finally:
@@ -89,12 +90,12 @@ class Client:
 
     @contextmanager
     def request(self, path, body=None):
-        connection = http.client.HTTPConnection(
-            "127.0.0.1", self.port, timeout=600 if body else 3
-        )
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=600 if body else 3)
+
         try:
             method = "POST" if body else "GET"
             connection.request(method, path, body, self.headers)
+
             with connection.getresponse() as response:
                 yield response
         finally:
@@ -122,9 +123,8 @@ def wait_for_model(client, process, folder):
                 "cuda_error_out_of_memory",
                 "cudaerrormemoryallocation",
             )
-            return (
-                OUT_OF_MEMORY if any(sign in log for sign in signs) else TRANSIENT_ERROR
-            )
+
+            return OUT_OF_MEMORY if any(sign in log for sign in signs) else TRANSIENT_ERROR
 
         try:
             if client.ready():
@@ -140,12 +140,14 @@ def wait_for_model(client, process, folder):
 
 def track_progress(stream, marker):
     """Signal actual stream activity to the stall watchdog."""
+
     last_update = 0
 
     for line in stream:
         if time.monotonic() - last_update > 2:
             marker.touch()
             last_update = time.monotonic()
+
         yield line
 
 
@@ -160,14 +162,17 @@ def run(case, kv, drafter):
 
     with server(folder, key) as process:
         failure = wait_for_model(client, process, folder)
+
         if failure:
             return failure
 
         ready = time.monotonic()
+
         with client.request("/v1/chat/completions", payload) as stream:
             if stream.status != 200:
                 if b"out of memory" in stream.read().lower():
                     return OUT_OF_MEMORY
+
                 return TRANSIENT_ERROR if stream.status >= 500 else 1
 
             lines = track_progress(stream, folder / "progress")
@@ -182,6 +187,7 @@ def run(case, kv, drafter):
         )
 
     print(json.dumps(report))
+
     return 0
 
 

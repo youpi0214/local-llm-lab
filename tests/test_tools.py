@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-register = runpy.run_path(
-    str(Path(__file__).resolve().parents[1] / "scripts/setup-tools.py")
-)["register"]
+register = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/setup-tools.py"))[
+    "register"
+]
 
 
 class ToolRegistration(unittest.TestCase):
@@ -23,9 +23,8 @@ class ToolRegistration(unittest.TestCase):
             original = '{"mcp":{"servers":{"searxng":{}}}}'
             config.write_text(original)
             register({"context7": ["node", "server"]})
-            self.assertEqual(
-                config.with_suffix(".json.before-tools").read_text(), original
-            )
+
+            self.assertEqual(config.with_suffix(".json.before-tools").read_text(), original)
             run.assert_any_call(
                 (
                     "opencode",
@@ -43,6 +42,8 @@ class ToolRegistration(unittest.TestCase):
                 json.dumps({"mcp": {"servers": {"context7": {"command": ["custom"]}}}})
             )
             run.reset_mock()
+
             with self.assertRaises(SystemExit):
                 register({"context7": ["node", "server"]})
+
             run.assert_not_called()

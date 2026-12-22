@@ -2,6 +2,8 @@
 
 Write code that a human can comfortably understand, an AI agent can reliably maintain, and a newcomer can confidently learn from.
 
+Separate logical steps inside functions with a blank line. Keep related statements together. Simplify obscure logic first and reserve comments for decisions the code cannot explain.
+
 Before changing the toolkit, read the [engineering standards](docs/standards/engineering.md), [Git conventions](docs/standards/git.md) and [contribution checks](CONTRIBUTING.md). Apply them to the current change. Preserve unrelated work and keep broad refactoring separate. State what you tested and which checks remain unverified. Commit only when authorized. A commit request does not authorize a push or release.
 
 Use the owner's goal to choose the path below. The benchmark prompt is a historical work order. Only run a campaign when requested. The [reference hardware](README.md#reference-hardware) describes the original test system.

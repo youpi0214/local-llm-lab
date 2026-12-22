@@ -20,6 +20,7 @@ RULES = {
 def _validate_requirements(rules: dict) -> None:
     if not isinstance(rules, dict) or not rules:
         raise ValueError("Explicit hardware requirements required")
+
     for name, value in rules.items():
         if type(value) is not RULES.get(name) or not value:
             raise ValueError("Unknown or invalid requirement: " + name)
@@ -36,6 +37,7 @@ def _validate_metadata(model: dict) -> None:
         raise ValueError("Missing engine")
     if type(model["context"]) is not int or model["context"] <= 0:
         raise ValueError("Invalid context")
+
     for field in ("roles", "review"):
         if (
             not isinstance(model[field], list)
@@ -47,17 +49,24 @@ def _validate_metadata(model: dict) -> None:
 
 def catalog(path: Path | str = CATALOG) -> list[dict]:
     """Load a model catalog and reject invalid metadata or hardware rules."""
+
     data = json.loads(Path(path).read_text())
+
     if data.get("schema") != 1 or not isinstance(data.get("models"), list):
         raise ValueError("Expected schema 1 and a models array")
+
     seen = set()
+
     for model in data["models"]:
         key = model["id"]
+
         if key in seen or not re.fullmatch(r"[\w.-]+/[\w./-]+", key):
             raise ValueError("Duplicate or invalid model id")
+
         seen.add(key)
         _validate_metadata(model)
         _validate_requirements(model["requirements"])
+
     return data["models"]
 
 
@@ -67,6 +76,7 @@ def _matches(actual: str | int | bool, expected: str | int | bool | list[str]) -
         return actual >= expected
     if isinstance(expected, list):
         return actual in expected
+
     return str(actual).casefold() == str(expected).casefold()
 
 
@@ -77,25 +87,30 @@ def _status(evidence: str, missing: list[str], conflicts: list[str]) -> str:
         return "research"
     if missing:
         return "inspect"
+
     return "candidate"
 
 
 def screen(host: dict, model: dict) -> dict:
     """Report known conflicts separately from missing evidence for one model."""
+
     missing, conflicts = [], []
     # The pinned runtime selects device zero. Never add memory across GPUs.
     gpu = (host.get("gpus") or [{}])[0]
+
     for key, expected in model["requirements"].items():
         if key in ("gpu_vendor", "compute_cap", "vram_mib"):
             actual = gpu.get("vendor" if key == "gpu_vendor" else key)
         else:
             actual = host.get(key)
+
         if actual is None:
             missing.append(key)
         elif not _matches(actual, expected):
             conflicts.append(key)
 
     status = _status(model["status"], missing, conflicts)
+
     return dict(
         id=model["id"],
         engine=model["engine"],
@@ -109,6 +124,7 @@ def screen(host: dict, model: dict) -> dict:
 
 def plan(host: dict, models: list[dict], profile: str, role: str = "coding") -> dict:
     """Return a role-specific plan without changing the host."""
+
     if profile == "client":
         return dict(
             profile=profile,
@@ -119,10 +135,13 @@ def plan(host: dict, models: list[dict], profile: str, role: str = "coding") -> 
                 "Follow docs/clients.md for compatible providers.",
             ],
         )
+
     if profile not in ("single", "server"):
         raise ValueError("Invalid profile")
+
     results = [screen(host, model) for model in models if role in model["roles"]]
     steps = ["Check existing services and occupied ports. Preserve any active deployment."]
+
     if any(r["status"] == "candidate" for r in results):
         steps.append(
             "Review prerequisites, workload and sampling with the owner before installation."
@@ -131,6 +150,7 @@ def plan(host: dict, models: list[dict], profile: str, role: str = "coding") -> 
         steps.append(
             "No confirmed match. Resolve unknowns, evaluate another model or use a remote client."
         )
+
     if profile == "single":
         steps.append(
             "Reserve memory for the editor and OS. Prefer loopback and one generation at a time."
@@ -139,4 +159,5 @@ def plan(host: dict, models: list[dict], profile: str, role: str = "coding") -> 
         steps.append(
             "Test loopback before considering authenticated access from a separate client."
         )
+
     return dict(profile=profile, candidates=results, steps=steps)

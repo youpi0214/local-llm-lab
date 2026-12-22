@@ -34,9 +34,12 @@ class HybridCliTests(unittest.TestCase):
         pending = self.state / ("pending-" + "a" * 20)
         pending.touch()
         pending.with_suffix(".private").touch()
+
         self.assertIn("Pending 1 busy False cooldown seconds 0", self.invoke())
+
         for mode in ("manual", "local", "auto"):
             self.invoke(mode)
+
             self.assertEqual(json.loads(self.policy.read_text()), {"mode": mode, "calls": 3})
 
     def test_retry_keeps_pending_work(self) -> None:
@@ -45,6 +48,7 @@ class HybridCliTests(unittest.TestCase):
         pending = self.state / ("pending-" + "b" * 20)
         pending.touch()
         self.invoke("retry")
+
         self.assertFalse(cooldown.exists())
         self.assertTrue(pending.exists())
         self.assertIn("Cooldown cleared", self.invoke("retry"))
@@ -57,6 +61,7 @@ class HybridCliTests(unittest.TestCase):
         events = [local, local, attempt, attempt, {"event": "returned"}, assisted]
         (self.state / "events.jsonl").write_text("\n".join(map(json.dumps, events)))
         output = self.invoke("stats")
+
         self.assertIn("Finished turns 2 local without pending review 1 50.0%", output)
         self.assertIn("Replies 1 / 2 observed passing validation after advice 1", output)
         self.assertIn("Handoff bytes attempted 200", output)

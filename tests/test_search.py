@@ -20,12 +20,13 @@ class SearchSetup(unittest.TestCase):
             subprocess.run(command, env=env, check=True)
             settings = home / "basalt-search/settings.yml"
             first = settings.read_text()
+
             self.assertNotIn("SECRET_KEY_PLACEHOLDER", first)
-            subprocess.run(
-                command + ["--webui", "http://127.0.0.1:18731"], env=env, check=True
-            )
+            subprocess.run(command + ["--webui", "http://127.0.0.1:18731"], env=env, check=True)
+
             self.assertEqual(first, settings.read_text())
             web = (data / "settings.env").read_text()
+
             self.assertIn("WEB_SEARCH_ENGINE=searxng", web)
             self.assertIn("ENABLE_WEB_SEARCH=true", web)
 
@@ -34,5 +35,6 @@ class SearchSetup(unittest.TestCase):
             [sys.executable, ROOT / "scripts/setup-client.py", "http://example.invalid"],
             capture_output=True,
         )
+
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"HTTPS", result.stderr)

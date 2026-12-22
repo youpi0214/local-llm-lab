@@ -14,6 +14,7 @@ NOTE_NAMES = (
 
 def prepare_notes(folder: Path) -> None:
     """Seed missing notes only. Existing notes belong to the experiment owner."""
+
     for name in NOTE_NAMES:
         content = (TEMPLATES / name).read_text(encoding="utf-8")
         destination = folder / name
@@ -27,5 +28,7 @@ def prepare_notes(folder: Path) -> None:
 
 def job_index(plan: dict) -> str:
     """Keep the scheduler's job order separate from the editable study plan."""
+
     names = [f"- {job['name']}" for job in plan["jobs"]]
+
     return f"# Campaign {plan['id']}\n\n" + "\n".join(names) + "\n"

@@ -9,12 +9,15 @@ from urllib.parse import urlsplit
 
 def register(name: str, *command: str) -> None:
     """Register a command with the existing OpenCode installation."""
+
     subprocess.run(["opencode", "mcp", "add", name, "--global", "--", *command], check=True)
 
 
 def install_search(origin: str) -> None:
     """Validate the HTTPS origin before copying the search adapter."""
+
     url = urlsplit(origin)
+
     if (
         url.scheme != "https"
         or not url.hostname
@@ -24,9 +27,12 @@ def install_search(origin: str) -> None:
         or url.fragment
     ):
         raise SystemExit("Expected an HTTPS origin without a path or credentials")
+
     uv = shutil.which("uv")
+
     if not uv:
         raise SystemExit("Install uv first")
+
     dest = Path.home() / ".local/share/basalt-search/search_mcp.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(Path(__file__).with_name(dest.name), dest)

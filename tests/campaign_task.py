@@ -28,9 +28,11 @@ if mode == "oom" and sys.argv[-1] != "smaller":
     sys.exit(42)
 if mode == "wait" and not (folder.parents[2] / "released").exists():
     (folder / "progress").touch()
+
     for _ in range(450):
         if (folder.parents[2] / "released").exists():
             break
+
         time.sleep(0.1)
 ok = mode != "bad"
 print(

@@ -32,6 +32,7 @@ def build():
 
     # Each 128K screen changes only the cache precision or drafter.
     jobs = []
+
     for kv, draft in [
         ("int8", "dflash2"),
         ("int8", "mtp"),
@@ -49,6 +50,7 @@ def build():
 
     # Both larger cases inherit the same passing configuration.
     screens = [j["name"] for j in jobs]
+
     for case in [1, 2]:
         jobs.append(
             dict(
@@ -59,6 +61,7 @@ def build():
                 select=True,
             )
         )
+
     return {"jobs": jobs}
 
 
