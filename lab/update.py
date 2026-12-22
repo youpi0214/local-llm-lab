@@ -68,26 +68,23 @@ def build_parser() -> argparse.ArgumentParser:
     """Describe this command without invoking it."""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "action",
-        nargs="?",
-        default="sync",
-        choices=[
-            "check",
-            "preview",
-            "apply",
-            "rollback",
-            "recover",
-            "mode",
-            "sync",
-            "review",
-            "upgrade",
-            "stage",
-        ],
-    )
-    parser.add_argument("value", nargs="?", help="Stable version or off, notify, automatic")
-    parser.add_argument("--destination", type=Path, help="A new toolkit folder for stage")
-    parser.add_argument("--commit", help="Full commit printed by review")
+    actions = parser.add_subparsers(dest="action")
+    for name in ("check", "preview", "apply", "rollback", "recover", "sync"):
+        actions.add_parser(name)
+
+    mode = actions.add_parser("mode")
+    mode.add_argument("value", nargs="?", choices=MODES)
+    review = actions.add_parser("review")
+    review.add_argument("version", nargs="?", help="Stable version, default latest")
+
+    for name in ("upgrade", "stage"):
+        command = actions.add_parser(name, allow_abbrev=False)
+        command.add_argument("version")
+        command.add_argument("--commit", required=True, help="Full commit printed by review")
+        if name == "stage":
+            command.add_argument(
+                "--destination", type=Path, required=True, help="New toolkit folder"
+            )
 
     return parser
 
@@ -101,31 +98,23 @@ def main() -> None:
 
     try:
         client = Client(Path.home())
-        if args.commit is not None and args.action not in ("upgrade", "stage"):
-            parser.error("--commit applies only to upgrade and stage")
-        if (args.action == "stage") != (args.destination is not None):
-            parser.error("--destination is required for stage only")
-
-        if args.action == "mode":
-            if args.value is not None and args.value not in MODES:
-                parser.error("Choose off, notify or automatic")
+        action = args.action or "sync"
+        if action == "mode":
             print("Update mode", settings(client, args.value)["mode"])
             return
 
-        if args.value is not None:
-            if args.action not in ("review", "upgrade", "stage"):
-                parser.error("Unexpected version")
-            version_key(args.value)
+        if action not in ("sync", "review", "upgrade", "stage"):
+            run(client, action)
+            return
 
-        if args.action in ("upgrade", "stage") and (
-            not args.value or not COMMIT.fullmatch(args.commit or "")
-        ):
-            parser.error("Review the release first. This command requires a version and --commit.")
+        version = getattr(args, "version", None)
+        commit = getattr(args, "commit", None)
+        if version:
+            version_key(version)
+        if commit is not None and not COMMIT.fullmatch(commit):
+            parser.error("Provide the exact commit from review.")
 
-        if args.action in ("sync", "review", "upgrade", "stage"):
-            online(client, args.action, args.value, args.commit, args.destination)
-        else:
-            run(client, args.action)
+        online(client, action, version, commit, getattr(args, "destination", None))
     except subprocess.CalledProcessError as error:
         sys.exit(f"Update prerequisite failed ({Path(error.cmd[0]).name}). Check docs/updates.md.")
     except (

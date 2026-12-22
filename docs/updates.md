@@ -26,7 +26,8 @@ its own directory and preserve the old one.
 
 ## Update modes
 
-Three modes control what an on-use check may do. The default is `notify`.
+The default is `notify`. The first command displays your current mode.
+Choose only one of the remaining commands to change it.
 
 ```sh
 python3 -B -m lab.update mode
@@ -35,12 +36,14 @@ python3 -B -m lab.update mode notify
 python3 -B -m lab.update mode automatic
 ```
 
-- `off` never polls. `notify` reports a newer tag and suggests a review.
+- `off` never polls.
+- `notify` reports a newer tag and suggests a review.
 - `automatic` may apply a release as well, but only when it qualifies as an
   automatic patch. Every other update waits for your approval.
 
 Mode changes are stored privately under `~/.local/state/local-llm-lab/` and
-reset the check timer. Reset a damaged file with `lab.update mode off`.
+reset the check timer. If updates.json is unreadable, preserve it privately,
+move it aside and choose a mode again.
 
 ## On-use cadence
 
@@ -53,10 +56,14 @@ cannot cause a retry loop. For a one-off comparison, run
 
 ## Privacy and offline use
 
-Network actions contact only the official GitHub repository to list public
-version tags and confirm a published, non-prerelease release. They send no
-inventory, credentials or host details. A tag does not authenticate its
-publisher. Read the notes before approving any change.
+The explicit `check` command lists Git tags even in off mode. Online sync,
+review, stage and upgrade also verify publication through the GitHub API.
+They send no hardware inventory. GitHub receives network metadata and the
+requested tag. Git uses HTTPS without user Git configuration or prompts.
+A network failure, API rate limit or inaccessible tag stops the operation.
+A verified Git object and matching release metadata establish consistency
+with the official repository. There is no independent signature check.
+Only enable automatic mode if you trust the publisher and repository.
 
 Setting `LAB_OFFLINE=1` blocks every network action. `check`, `sync`,
 `review`, `upgrade` and `stage` then fail with a clear message. `preview`,
@@ -97,8 +104,10 @@ installer from this checkout and only the selected release's payload.
 python3 -B -m lab.update upgrade VERSION --commit SHA
 ```
 
-It verifies release metadata, file types and sizes, and plugin syntax before
-any write. It never runs setup commands from the release.
+Keep the supported OpenCode CLI and Node 24+ on PATH for managed upgrades.
+The updater verifies metadata, client payload sizes and plugin syntax before
+deployment. It never runs setup commands from the release. Check
+`python3 -B -m lab.deploy status` and run `opencode reload` when idle.
 
 To stage a verified toolkit without touching the current client, use `stage`
 with a new destination folder. Keep the old folder for recovery.
@@ -107,7 +116,7 @@ with a new destination folder. Keep the old folder for recovery.
 python3 -B -m lab.update stage VERSION --commit SHA --destination ../local-llm-lab-next
 ```
 
-The destination must be new. Run planning commands from the staged folder.
+The destination must be new and its parent must exist. Staging creates a detached Git checkout. Run planning commands from the staged folder.
 
 ## Apply from the current checkout
 
