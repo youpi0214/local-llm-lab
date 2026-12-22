@@ -30,12 +30,12 @@ Ask how much input the user needs, including tool results, and whether memory or
 - **incompatible** lists failed rules. A different GPU or OS may be a good fit for another engine. Skip the pinned installer and discuss an existing endpoint, another reviewed profile, or a separate experiment.
 - **research** means a simulated or planned profile has no established deployment path. A catalog entry alone never installs an engine.
 
-The current installer targets the [reference Linux server](../README.md#quick-start). Windows and macOS discovery have mocked tests. Linux falls back to DRM vendor detection if NVIDIA discovery fails. Shared memory is never counted as dedicated VRAM. Mixed GPU systems need manual review.
+The current installer targets the [reference Linux server](reference-deployment.md#quick-start). Windows and macOS discovery have mocked tests. Linux falls back to DRM vendor detection if NVIDIA discovery fails. Shared memory is never counted as dedicated VRAM. Mixed GPU systems need manual review.
 
 ## Agree on the smallest deployment
 
 1. Describe the selected machine roles, modules, downloads, disk requirements, network exposure and costs. For existing installations, check the live service names, key **locations**, endpoint and model list. Avoid reinstalling working components.
-2. Get approval for the proposed changes. Save private backups and a rollback procedure. Follow only the selected [server](../README.md#quick-start), [client](clients.md), [network](networking.md) or [experiment](recovery.md) path. Never automatically download the reference weights after discovery.
+2. Get approval for the proposed changes. Save private backups and a rollback procedure. Follow only the selected [server](reference-deployment.md#quick-start), [client](clients.md), [network](networking.md) or [experiment](recovery.md) path. Never automatically download the reference weights after discovery.
 3. Verify authenticated discovery, then a small inference request when allowed. Test chat, coding tools and each chosen integration separately. Document actual results, unknowns, recovery and next steps outside the checkout. [Operations](operations.md) covers removal.
 
 ## Add a model

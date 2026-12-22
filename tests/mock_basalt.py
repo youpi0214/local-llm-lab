@@ -30,7 +30,12 @@ class Handler(BaseHTTPRequestHandler):
 
         self.send_response(200)
         self.end_headers()
-        answer = json.loads(Path("answer.json").read_text())
+        case = request["messages"][-1]["content"].split()[1]
+        tokens = 128000 if case == "ledger" else 232000
+        path = Path(
+            {"ledger": "answer.json", "checkout": "checkout.json", "deploy": "deploy.json"}[case]
+        )
+        answer = json.loads(path.read_text())
 
         for delta in [
             {"reasoning_content": "fixture"},
@@ -48,8 +53,13 @@ class Handler(BaseHTTPRequestHandler):
             event = {"choices": [{"delta": delta, "finish_reason": "tool_calls"}]}
             self.wfile.write(b"data: " + json.dumps(event).encode() + b"\n\n")
 
+        usage = {
+            "completion_tokens": 500,
+            "prompt_tokens": tokens,
+            "prompt_tokens_details": {"cached_tokens": 0},
+        }
         self.wfile.write(
-            b'data: {"usage":{"completion_tokens":500,"prompt_tokens":128000,"prompt_tokens_details":{"cached_tokens":0}}}\n\ndata: [DONE]\n\n'
+            b"data: " + json.dumps({"usage": usage}).encode() + b"\n\ndata: [DONE]\n\n"
         )
 
 
