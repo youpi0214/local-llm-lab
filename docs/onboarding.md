@@ -4,6 +4,59 @@ Open this checkout in a coding agent. You can also run every discovery step your
 
 > Read AGENTS.md. Help me set up local AI for my work. Ask what I need, inspect this machine, explain my options and show me a reversible plan before changing anything.
 
+## First run
+
+A beginner can ask their agent to explain one question at a time. An
+experienced user can jump straight to the matching command. Start in the
+checkout root. Replace `python3` with `py -3` on Windows.
+
+```sh
+python3 -B -m lab.start
+python3 -B -m lab.start --profile single --simulate examples/hardware/low-vram.json
+```
+
+The first command lists questions. The second tries a fictional computer
+without inspecting yours. Expect `review-constraints`. The example has too
+little dedicated GPU memory for the bundled profile. The agent should
+explain why and offer a trusted remote endpoint or a reviewed alternative.
+
+### Choose one path
+
+- **Use a working server from another computer.** Run
+  `python3 -B -m lab.start --profile client --existing` on the workstation.
+  Expect `verify-endpoint`. No hardware probe runs. Follow the
+  [client guide](clients.md#opencode) and then the
+  [portable installation guide](platforms.md) for optional routing.
+- **Keep inference on an existing host.** With permission to inspect that
+  host, run `python3 -B -m lab.start --profile server --existing --inspect`.
+  Expect `inspect-existing`. Check its actual engine and provider before
+  considering [service adoption](deployments.md). For a toolkit upgrade,
+  use [managed updates](updates.md).
+- **Build on one computer.** After agreeing to discovery, run
+  `python3 -B -m lab.start --profile single --inspect --role agent --context 32000`.
+  For a new dedicated host use `--profile server` instead. A
+  `review-candidates` result means the catalog has a possible match. Check
+  the exact runtime, hardware and prerequisites before following the
+  [reference setup](reference-deployment.md#quick-start).
+
+If a computer already runs inference, include `--existing` even on a single
+machine. The command relies on the owner's description. It cannot detect
+every installation. All paths are advisory and leave the machine unchanged.
+Keep results private, especially when using a custom catalog.
+
+### Finish with evidence
+
+Ask the agent to list what changed and where the backups are. For a real
+connection, confirm the expected model answers a short approved prompt.
+For an isolated OpenCode rehearsal, run `python3 -B scripts/client_smoke.py`
+with the [supported CLI](platforms.md). This uses a disposable profile and
+synthetic replies. It cannot prove that a real model works.
+
+Record the result for each selected component as live, simulated, skipped
+or failed. Include a recovery command and the next unresolved decision.
+Keep that handoff outside Git. If a check fails, stop before replacing
+working settings and review the relevant guide.
+
 ## Decide where inference belongs
 
 Ask what the person wants to run, how much context they need, what already works and whether any data can leave their machines. Record a preference for local processing unless they opt in to external services. Explain trade-offs one decision at a time for beginners. Experienced users can specify the target profile and skip unrelated modules.

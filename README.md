@@ -29,13 +29,17 @@ giving it access to private files. Then paste this prompt.
 Read AGENTS.md. Ask what I want to build, where inference should run,
 what already works and what data may leave my machines.
 
-Start with the simulated example. Explain what you would inspect on my
+Use python3 -B -m lab.start for the questions. Start with the simulated
+example. Explain what you would inspect on my
 hardware before running discovery. Keep private reports out of Git.
 Compare my options and explain what still needs testing.
 
 Show me a reversible plan. Wait for approval before downloading models,
 changing settings, starting services or running benchmarks.
 ```
+
+Already installed? Follow the [release update guide](docs/updates.md) to
+compare versions and preview changes while keeping your current setup.
 
 ### Try it without a GPU
 
