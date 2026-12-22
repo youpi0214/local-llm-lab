@@ -16,3 +16,50 @@ jobs:
           node-version: 24
       - run: node test.mjs
         working-directory: modules/opencode
+
+  quality:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install development tools outside the checkout
+        run: |
+          python3 -m pip install --disable-pip-version-check ruff==0.14.10
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund --ignore-scripts \
+            @commitlint/cli@19.8.1 @commitlint/config-conventional@19.8.1 prettier@3.6.2
+      - name: Validate incoming commits and new source files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+        run: |
+          export PATH="$NODE_PATH/.bin:$PATH"
+          base=$(git merge-base "$BASE" "$HEAD_SHA")
+          commitlint --from "$base" --to "$HEAD_SHA"
+          python3 scripts/check_quality.py "$base" "$HEAD_SHA"
+          git diff --check "$base" "$HEAD_SHA"
+
+  release:
+    name: Prepare or publish release
+    needs: [tests, quality]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-please-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
