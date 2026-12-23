@@ -32,7 +32,7 @@ Each command prints JSON. The default state directory is `~/.local/state/lab-wor
 
 ## What a checkpoint preserves
 
-Every checkpoint is one strict JSON summary. Twelve fields are required and unknown fields are rejected. `approved_files` is optional so checkpoints recorded before it existed stay readable.
+Every checkpoint is one strict JSON summary. Twelve fields are required and unknown fields are rejected. `approved_files` and `completion` are optional so checkpoints recorded before they existed stay readable.
 
 | Field | Kind | Preserves |
 |---|---|---|
@@ -49,8 +49,51 @@ Every checkpoint is one strict JSON summary. Twelve fields are required and unkn
 | `completed_steps` | list | Steps already finished |
 | `next_step` | text | The single next action |
 | `approved_files` | list | Optional. Files the owner approved for change, as `path#sha256` entries |
+| `completion` | object | Optional. A checklist of completion steps with evidence, next steps and the scope it was recorded under |
 
 Text fields must be non-empty and are limited to 2,000 characters. List items are limited to 1,000 characters, with at most 100 items per list. An empty list is a valid record that nothing belongs in the field yet.
+
+## Completion checklist
+
+The optional `completion` field keeps a durable checklist of what an installation still owes the owner. One object holds a `checklist` and the `scope` it was recorded under:
+
+```json
+{
+  "completion": {
+    "checklist": [
+      {
+        "item": "Real inference",
+        "state": "verified",
+        "live": true,
+        "evidence": "A short approved prompt returned a reply from the configured model"
+      },
+      {
+        "item": "Interface",
+        "optional": true,
+        "state": "pending",
+        "next_step": "Ask which interface to verify"
+      },
+      {
+        "item": "Away access",
+        "optional": true,
+        "state": "declined",
+        "evidence": "The owner declined away verification for this setup"
+      }
+    ],
+    "scope": ["Keep all data on the local machine"]
+  }
+}
+```
+
+Rules the tool enforces:
+
+- States are `pending`, `verified`, `declined` and `blocked`. Only `verified` and `declined` steps are finished; silence, pending or blocked stays unfinished.
+- A `verified` or `declined` step needs evidence. A `pending` or `blocked` step needs a `next_step`; evidence stays optional but recommended.
+- Only optional steps (`"optional": true`) can be declined, one step at a time, each with the owner's recorded reason.
+- Item names stay unique. `scope` restates the `requirements` the checklist was recorded under; when they differ, `status` and `handoff` mark the checklist stale and never complete. Re-derive it under the new scope.
+- `status` and `handoff` print the report: verified and declined items with evidence, unfinished items with their next step, and the `complete` and `stale` flags. An old checkpoint without the field simply reports no checklist.
+
+See [guided completion](completion.md) for what counts as finished, the contextual recommendations and the manual, agent and read-only paths.
 
 ## Sanitization
 
@@ -69,7 +112,7 @@ Two sessions never overwrite each other silently. After a conflict, read the lat
 
 ## Pause, resume and tangent recovery
 
-A long task may be interrupted, handed to another agent or derailed by a tangent. The lifecycle keeps recovery explicit:
+A long task may be interrupted, handed to another agent or derailed by a tangent. A tangent is not a pause: answer the owner's side question, then return to the recorded work without changing the lifecycle. For a deliberate departure or handoff, the lifecycle keeps recovery explicit:
 
 - The `pause` command persists a pause with an optional `--reason`. Checkpoints are refused while paused; only `replace`, `resume` and `cancel` may write.
 - The `resume` command reads one recovery report from standard input and reactivates the workflow only when validation passes. It runs no discovery and takes no actions; it compares stored facts with the report and rechecks recorded fingerprints read-only.
@@ -109,7 +152,7 @@ A person can drive the workflow directly:
 1. Run `python3 -B -m lab.workflow init` once per workflow, in a private directory outside the checkout.
 2. After each milestone, run `python3 -B -m lab.workflow status` to read the current revision, lifecycle and summary.
 3. Edit the JSON summary in an editor, then pipe it into `python3 -B -m lab.workflow checkpoint --expect 1` with your shell's input redirection, adjusting the revision reported by `status`.
-4. When leaving the work, run the `pause` command with `--expect` and a short `--reason`. When handing off, run `python3 -B -m lab.workflow handoff` and share the JSON privately with the next owner or session.
+4. When deliberately leaving the work, run the `pause` command with `--expect` and a short `--reason`. When handing off, run `python3 -B -m lab.workflow handoff` and share the JSON privately with the next owner or session. The handoff repeats the recovery guidance: reread AGENTS.md, reconcile the facts and report the intent, requirements and next unfinished step.
 5. To continue after a pause, run the `resume` command with a recovery report; to close the workflow for good, run the `cancel` command.
 
 ## AI path
@@ -122,14 +165,15 @@ An agent should keep the store current while working:
 2. Record the agreed `goal`, requirements and plan in the first checkpoint with `--expect 0`. Add `approved_files` fingerprints for files the owner approves for change.
 3. After every verified milestone, run `status` again, merge any newer change, and write a checkpoint with the revision `status` just reported.
 4. Treat a stale revision as a merge signal, never as something to force around.
-5. Before a tangent, interruption or handoff, run the `pause` command with `--expect` and a short `--reason`.
-6. When taking over or returning, follow the [tangent recovery protocol](#pause-resume-and-tangent-recovery): resume with reverified evidence, replace a stale baseline after fresh approval and never carry old approval.
-7. Before handing over, run `python3 -B -m lab.workflow handoff` and give the JSON to the next session. Keep raw transcripts and host details out of summaries.
+5. Answer side questions and return to the recorded work without pausing. Before deliberately leaving or handing off, run the `pause` command with `--expect` and a short `--reason`.
+6. When taking over or returning, follow the [tangent recovery protocol](#pause-resume-and-tangent-recovery): reread AGENTS.md, reconcile the facts, report the original intent, the current requirements and the next unfinished step, and verify current evidence. Keep paused work paused until the owner explicitly resumes it. Replace a stale baseline after fresh approval and never carry old approval.
+7. Keep the optional `completion` checklist current so `status` and `handoff` show the evidence and the next unfinished step; see [guided completion](completion.md).
+8. Before handing over, run `python3 -B -m lab.workflow handoff` and give the JSON to the next session. It repeats the recovery guidance and never authorizes a change. Keep raw transcripts and host details out of summaries.
 
 ## Verify
 
-- `python3 -B -m lab.workflow status` reports the revision, lifecycle, timestamp and newest summary.
-- Offline tests in `tests/test_workflow.py` cover stale edits, invalid input, interrupted writes, permission rules, pause/cancel, resume validation and drift. Run them from the repository root with `python3 -m unittest discover -s tests -v`.
+- `python3 -B -m lab.workflow status` reports the revision, lifecycle, timestamp, newest summary and the completion checklist report when one is recorded.
+- Offline tests in `tests/test_workflow.py` cover stale edits, invalid input, interrupted writes, permission rules, pause/cancel, resume validation and drift. `tests/test_completion.py` covers the completion checklist. Run them from the repository root with `python3 -m unittest discover -s tests -v`.
 - The store never changes the machine and never contacts a provider. Disposable-home rehearsals remain the way to practice installation and rollback; see [onboarding](onboarding.md).
 
 ## Troubleshooting

@@ -65,12 +65,15 @@ def guide(report: dict, existing: bool) -> dict:
         "path": path,
         "comparison_guide": None if report["profile"] == "client" else "docs/selection.md",
         "guide": guide_path,
+        "completion_guide": "docs/completion.md",
         "existing": existing,
         "simulated": report["simulated"],
         "steps": steps,
         "verify": [
             "Check the expected endpoint and model identity before an approved small request.",
-            "Test selected clients separately. Report actual results, simulations and skipped checks.",
+            "Verify a real reply in the chosen interface unless explicitly declined.",
+            "Verify authenticated access off the home network unless explicitly declined.",
+            "Test accepted tools separately. Simulated and blocked checks remain unfinished.",
         ],
         "assessment": report,
     }

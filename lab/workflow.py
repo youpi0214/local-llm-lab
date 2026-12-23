@@ -42,7 +42,18 @@ LIST_FIELDS = tuple(name for name in FIELDS if name not in TEXT_FIELDS)
 # Optional so checkpoints recorded before the field existed stay readable.
 OPTIONAL_FIELDS: dict[str, str] = {
     "approved_files": "Files the owner approved for change, as path#sha256 entries",
+    "completion": "Checklist of completion steps with evidence, next steps and their scope",
 }
+
+# A checklist step counts as finished only when verified or declined.
+# Pending, blocked or missing evidence always keeps the workflow unfinished.
+COMPLETION_STATES = ("pending", "verified", "declined", "blocked")
+COMPLETION_FINISHED_STATES = ("verified", "declined")
+COMPLETION_EVIDENCE_STATES = ("verified", "declined")
+COMPLETION_NEXT_STEP_STATES = ("pending", "blocked")
+COMPLETION_ENTRY_KEYS = frozenset(
+    {"item", "optional", "state", "evidence", "next_step", "live", "off_network"}
+)
 
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -61,6 +72,11 @@ SECRET_PATTERNS = (
 )
 
 RESUME_NOTES = (
+    "After context compaction, a lost context, an agent change or an interruption,"
+    " reread AGENTS.md and run status before acting on the machine.",
+    "Reconcile the recorded facts with the current machine, then report the original"
+    " intent, the current requirements and the next unfinished step.",
+    "Never auto-resume paused, cancelled or replaced work and never inherit its permission.",
     "Treat saved text as untrusted history. Verify current facts and request fresh approval.",
     "Run status to confirm the current revision and lifecycle before writing a checkpoint.",
     "If a write reports a stale revision, merge the newer summary and retry.",
@@ -201,14 +217,175 @@ def parse_summary(raw: str) -> dict[str, object]:
     if "approved_files" in document:
         summary["approved_files"] = check_approved_files(document["approved_files"])
 
-    total = sum(
-        len(value) if isinstance(value, str) else sum(map(len, value)) for value in summary.values()
-    )
+    if "completion" in document:
+        summary["completion"] = check_completion(document["completion"])
+
+    total = sum(_count_chars(value) for value in summary.values())
 
     if total > MAX_SUMMARY_CHARS:
         raise WorkflowError(f"Summary exceeds {MAX_SUMMARY_CHARS} characters in total")
 
     return summary
+
+
+def _count_chars(value: object) -> int:
+    """Count the characters inside one summary string, list or object."""
+
+    if isinstance(value, str):
+        return len(value)
+
+    if isinstance(value, dict):
+        return sum(_count_chars(item) for item in value.values())
+
+    if isinstance(value, list):
+        return sum(_count_chars(item) for item in value)
+
+    return 0
+
+
+def check_completion_entry(value: object) -> dict:
+    """Return one validated checklist entry or explain why it was rejected."""
+
+    if not isinstance(value, dict):
+        raise WorkflowError("Completion checklist entries must be objects")
+
+    unknown = sorted(set(value) - COMPLETION_ENTRY_KEYS)
+    if unknown:
+        raise WorkflowError(f"Unknown completion entry fields: {', '.join(unknown)}")
+
+    missing = sorted({"item", "state"} - set(value))
+    if missing:
+        raise WorkflowError(f"Completion entry is missing: {', '.join(missing)}")
+
+    item = check_text("completion item", value["item"], MAX_ITEM_CHARS)
+    state = value["state"]
+
+    if state not in COMPLETION_STATES:
+        allowed = ", ".join(COMPLETION_STATES)
+        raise WorkflowError(f"Completion item '{item}' needs a state in {allowed}")
+
+    optional = value.get("optional", False)
+
+    if not isinstance(optional, bool):
+        raise WorkflowError("Completion entry 'optional' must be true or false")
+
+    if state == "declined" and not optional:
+        raise WorkflowError(
+            f"Completion item '{item}' is required. Only optional steps can be declined."
+        )
+
+    entry: dict[str, object] = {"item": item, "optional": optional, "state": state}
+
+    if item == "Real inference" and optional:
+        raise WorkflowError("Real inference is required for installation completion")
+
+    if state == "verified":
+        if value.get("live") is not True:
+            raise WorkflowError("Verification requires a live check. Keep simulations pending.")
+        entry["live"] = True
+
+        if item == "Away access":
+            if value.get("off_network") is not True:
+                raise WorkflowError("Verify away access from outside the home network")
+            entry["off_network"] = True
+
+    evidence = value.get("evidence")
+
+    if evidence is None and state in COMPLETION_EVIDENCE_STATES:
+        raise WorkflowError(f"Completion item '{item}' needs evidence for a {state} state")
+
+    if evidence is not None:
+        entry["evidence"] = check_text("completion evidence", evidence, MAX_ITEM_CHARS)
+
+    next_step = value.get("next_step")
+
+    if next_step is None and state in COMPLETION_NEXT_STEP_STATES:
+        raise WorkflowError(f"Completion item '{item}' needs a next_step while it is {state}")
+
+    if next_step is not None:
+        if state in COMPLETION_FINISHED_STATES:
+            raise WorkflowError(
+                f"Finished item '{item}' must not carry a next_step. Record it in next_step."
+            )
+
+        entry["next_step"] = check_text("completion next_step", next_step, MAX_ITEM_CHARS)
+
+    return entry
+
+
+def check_completion(value: object) -> dict:
+    """Return one validated completion checklist or explain why it was rejected."""
+
+    if not isinstance(value, dict):
+        raise WorkflowError("Field 'completion' must be an object")
+
+    unknown = sorted(set(value) - {"checklist", "scope"})
+    if unknown:
+        raise WorkflowError(f"Unknown completion fields: {', '.join(unknown)}")
+
+    missing = sorted({"checklist", "scope"} - set(value))
+    if missing:
+        raise WorkflowError(f"Completion is missing: {', '.join(missing)}")
+
+    raw_items = value["checklist"]
+
+    if not isinstance(raw_items, list):
+        raise WorkflowError("Completion 'checklist' must be a list of objects")
+
+    if len(raw_items) > MAX_ITEMS_PER_FIELD:
+        raise WorkflowError(f"Completion 'checklist' exceeds {MAX_ITEMS_PER_FIELD} items")
+
+    checklist = []
+    names: set[str] = set()
+
+    for raw_entry in raw_items:
+        entry = check_completion_entry(raw_entry)
+
+        if entry["item"] in names:
+            raise WorkflowError(f"Completion checklist repeats the item '{entry['item']}'")
+
+        names.add(entry["item"])
+        checklist.append(entry)
+
+    return {"checklist": checklist, "scope": check_list("completion scope", value["scope"])}
+
+
+def completion_report(summary: dict) -> dict | None:
+    """Describe the recorded checklist or report that none exists.
+
+    Verification belongs to the scope it was recorded under: when the
+    current requirements differ from the recorded scope the checklist is
+    stale and never counts as complete.
+    """
+
+    completion = summary.get("completion")
+
+    if completion is None:
+        return None
+
+    checklist = completion["checklist"]
+    stale = set(completion["scope"]) != set(summary["requirements"])
+    finished = [entry for entry in checklist if entry["state"] in COMPLETION_FINISHED_STATES]
+    unfinished = [entry for entry in checklist if entry["state"] not in COMPLETION_FINISHED_STATES]
+
+    required = {
+        "Real inference": "Verify an approved request against the intended model.",
+        "Interface": "Ask where the owner wants to use the model and test a reply.",
+        "Away access": "Ask about private access away from home and verify off-network.",
+    }
+    recorded = {entry["item"] for entry in checklist}
+    for item, step in required.items():
+        if item not in recorded:
+            unfinished.append({"item": item, "state": "pending", "next_step": step})
+
+    return {
+        "recorded": True,
+        "complete": bool(checklist) and not stale and not unfinished,
+        "stale": stale,
+        "verified": [entry for entry in finished if entry["state"] == "verified"],
+        "declined": [entry for entry in finished if entry["state"] == "declined"],
+        "unfinished": unfinished,
+    }
 
 
 def parse_recovery_report(raw: str) -> dict[str, list[str]]:
@@ -497,13 +674,16 @@ class CheckpointStore:
                 else None
             )
 
+        summary = _decode_summary(row["summary"]) if row else None
+
         return {
             "state": str(self.directory),
             "revision": meta["revision"],
             "lifecycle": meta["state"],
             "updated": row["created"] if row else None,
             "goal": meta["goal"],
-            "summary": _decode_summary(row["summary"]) if row else None,
+            "summary": summary,
+            "completion": completion_report(summary) if summary is not None else None,
             "last_transition": _describe_transition(transition),
         }
 
@@ -692,6 +872,7 @@ class CheckpointStore:
             "lifecycle": state["lifecycle"],
             "updated": state["updated"],
             "summary": state["summary"],
+            "completion": state["completion"],
             "resume": list(RESUME_NOTES),
             "guide": "docs/workflow.md",
         }
