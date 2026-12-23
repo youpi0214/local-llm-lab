@@ -47,6 +47,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--compatibility", type=Path, help="Optional engine compatibility catalog for this host"
     )
     parser.add_argument(
+        "--device-index",
+        type=int,
+        default=0,
+        help="Device ordinal screened against the compatibility catalog (default GPU 0)",
+    )
+    parser.add_argument(
         "--model-dir", type=Path, action="append", default=[], help="List model basenames privately"
     )
     parser.add_argument(
@@ -134,6 +140,12 @@ def report(args: argparse.Namespace) -> dict:
     if args.inventory and (args.inspect or args.simulate):
         raise ValueError("Choose one host evidence source")
 
+    if args.device_index < 0:
+        raise ValueError("The device index cannot be negative")
+
+    if args.device_index and not args.compatibility:
+        raise ValueError("--device-index needs a compatibility catalog; add --compatibility")
+
     if args.baseline and not args.evidence:
         raise ValueError("A matched baseline requires --evidence")
 
@@ -160,6 +172,7 @@ def report(args: argparse.Namespace) -> dict:
             "inventory",
             "catalog",
             "compatibility",
+            "device_index",
             "evidence",
             "baseline",
             "command",
@@ -174,8 +187,15 @@ def report(args: argparse.Namespace) -> dict:
     engine_status = None
     if args.compatibility:
         entries = accelerators.load_catalog(args.compatibility)
-        compatibility = accelerators.screen_host(host, entries)
-        engine_status = compatibility["by_engine"]
+        compatibility = accelerators.screen_host(host, entries, device_index=args.device_index)
+        host = accelerators.select_device(host, args.device_index)
+        engine_status = dict(compatibility["by_engine"])
+        for engine, builds in compatibility["by_backend"].items():
+            engine_status[engine] = "unknown"
+            for backend, verdict in builds.items():
+                engine_status[f"{engine}/{backend}"] = verdict
+                if engine == "basalt" and backend == "cuda":
+                    engine_status["basalt/hybrid"] = verdict
 
     result = compare(host, models, goals, observations, engine_status, baseline=args.baseline)
     choices = result["shortlist"]

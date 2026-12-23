@@ -158,12 +158,22 @@ def _gpu_record(
     """One accelerator record with explicit unknowns; never host identifiers."""
 
     architecture = family = None
-    if vendor == "NVIDIA" and compute_cap == "8.9":
-        architecture = "Ada"
-        if re.search(r"\bRTX 40[56789]0\b", name or "", re.I):
-            family = "RTX 40"
-    elif vendor == "AMD" and re.search(r"\bRX 90[67]0(?: XT)?$", name or "", re.I):
-        architecture, family = "RDNA 4", "RX 9000"
+    if vendor == "NVIDIA":
+        architecture = {"7.5": "Turing", "8.6": "Ampere", "8.9": "Ada", "12.0": "Blackwell"}.get(
+            compute_cap
+        )
+        match = re.search(r"\bRTX (20|30|40|50)[56789]0\b", name or "", re.I)
+        if match:
+            family = "RTX " + match[1]
+    elif vendor == "AMD":
+        match = re.search(r"\bRX ([679])\d{3}(?: XTX?| GRE)?$", name or "", re.I)
+        if match:
+            architecture = {"6": "RDNA 2", "7": "RDNA 3", "9": "RDNA 4"}[match[1]]
+            family = "RX " + match[1] + "000"
+        elif re.search(r"\b8060S$", name or "", re.I):
+            architecture, family = "RDNA 3.5", "8060S"
+        elif re.search(r"\b780M$", name or "", re.I):
+            architecture, family = "RDNA 3", "780M"
 
     return {
         "vendor": vendor,
@@ -277,7 +287,7 @@ def _enrich_amd_names(gpus: list[dict]) -> None:
     if len(names) != 1 or len(unnamed) != 1:
         return
 
-    for gpu, name in zip(unnamed, names):
+    for gpu, name in zip(unnamed, names, strict=True):
         gpu.update(_gpu_record("AMD", name, gpu.get("vram_mib"), None, backend="rocm"))
 
 
