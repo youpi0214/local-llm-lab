@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/youpi0214/local-llm-lab/compare/v1.0.1...v1.1.0) (2026-12-23)
+
+
+### Features
+
+* **comparisons:** preserve baseline quality across configuration trials ([#40](https://github.com/youpi0214/local-llm-lab/issues/40)) ([6693202](https://github.com/youpi0214/local-llm-lab/commit/6693202c51fc2a47180d1e46c5841039b3195342))
+* **onboarding:** guide users through verified interfaces and away access ([#41](https://github.com/youpi0214/local-llm-lab/issues/41)) ([02071b8](https://github.com/youpi0214/local-llm-lab/commit/02071b85d08967ed9590b3ff5a4ae104b2e81a50))
+* **selection:** screen specialized engine builds against accelerator evidence ([#39](https://github.com/youpi0214/local-llm-lab/issues/39)) ([d089148](https://github.com/youpi0214/local-llm-lab/commit/d08914806ef5db0084f2426937760b382a9343ed))
+* **updates:** add optional startup notices and a maintenance inventory ([#38](https://github.com/youpi0214/local-llm-lab/issues/38)) ([a14a0e7](https://github.com/youpi0214/local-llm-lab/commit/a14a0e73ae868bfe94bc7af40f9ec0998fdaa080))
+* **workflow:** persist private installation checkpoints across agent sessions ([#35](https://github.com/youpi0214/local-llm-lab/issues/35)) ([63f328b](https://github.com/youpi0214/local-llm-lab/commit/63f328bbf00a7e90a8f85f2ff676c3c92cf119ab))
+* **workflow:** reconcile interrupted installations before resuming ([#37](https://github.com/youpi0214/local-llm-lab/issues/37)) ([e000e9a](https://github.com/youpi0214/local-llm-lab/commit/e000e9a5ce6740c77adaf9feadbfa57ee1168acc))
+
 ## [1.0.1](https://github.com/youpi0214/local-llm-lab/compare/v1.0.0...v1.0.1) (2026-12-22)
 
 
