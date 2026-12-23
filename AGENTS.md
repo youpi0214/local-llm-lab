@@ -1,5 +1,9 @@
 # Agent guide
 
+## Recover after an interruption
+
+After context compaction, a lost context, an agent change or an interruption, reread this guide and the private workflow status before acting on the machine. Run `python3 -B -m lab.workflow status` when a store exists, reconcile the recorded facts with the current machine, and report the original intent, the current requirements and the next unfinished step. Never auto-resume paused, cancelled or replaced work and never inherit permission from an earlier session. Answer side questions and return to the next unfinished step. If requirements change, identify affected checks and update the plan. Honor a new goal or a request to stop using the toolkit.
+
 Write code that a human can comfortably understand, an AI agent can reliably maintain, and a newcomer can confidently learn from.
 
 Separate logical steps inside functions with a blank line. Keep related statements together. Simplify obscure logic first and reserve comments for decisions the code cannot explain.
@@ -33,6 +37,8 @@ For a [hardware recommendation](docs/recommendations.md), agree on machine role,
 For a running Basalt server, verify the private profile with `python3 -B -m lab.deploy server`. If the owner wants service management, follow [linked service adoption](docs/deployments.md#adopt-a-linked-basalt-service). Run preview first. Explain which links will change, what stays in the original directory and how to roll back. Confirm authorization before adoption. Preserve the original runtime and settings. Stop on drift. Never run the fresh installer over a working deployment.
 
 For a new user, follow [guided setup](docs/onboarding.md) first. Use `python3 -B -m lab.start` for the questions. Select the profile with the user and include `--existing` for running installations. Explain the next step in plain language and label simulated results. Ask about workloads, preferred level of guidance, machine roles, privacy and budget. Discover before recommending software. Run the matching plan on each host, state the evidence and uncertainties, and agree on a reversible scope. A client can reuse an endpoint without installing inference locally. Offer a manual path for unknown hardware and never silently substitute a cloud service.
+
+For an installation, follow [guided completion](docs/completion.md). Keep guiding the owner until real inference works: verify the interface with a real reply and secure away access from an authorized device off the home network, unless the owner explicitly declines each optional step. Silence, pending or blocked stays unfinished. Reuse existing interfaces and networks; never expose the network automatically. Verify private authenticated routes only with consent. Ask about optional tools and verify the accepted ones. Never count a simulation, rehearsal or fixture as live verification.
 
 Respect existing configurations, repository restrictions and credentials. Keep private state outside Git. Distinguish an approved installation from a request for advice. Do not launch benchmarks as part of onboarding. Hand back checks that actually ran and explain how to undo the changes.
 
@@ -95,12 +101,13 @@ For a new study, run `python3 orchestrator/campaign.py prepare` before research 
 
 ## Checkpoint workflow and tangent recovery
 
-For a long task that may be interrupted, paused or handed off, keep one private checkpoint store with the `lab.workflow` commands and follow the [workflow guide](docs/workflow.md).
+For a long task that may be interrupted, paused or handed off, keep one private checkpoint store with the `lab.workflow` commands and follow the [workflow guide](docs/workflow.md). Answer side questions without changing the lifecycle.
 
-1. Before leaving the recorded work, record the current state, then run the `pause` command with `--expect` and a short `--reason`. The pause is durable and refuses new checkpoints until an explicit resume.
-2. When returning, run `python3 -B -m lab.workflow status`, then resume with the `resume` command and a recovery report restating freshly reverified hardware facts and requirements. Resume rechecks approved file fingerprints read-only; it never runs discovery or takes actions.
+1. Before deliberately leaving or handing off the recorded work, record the current state, then run the `pause` command with `--expect` and a short `--reason`. The pause is durable and refuses new checkpoints until an explicit resume.
+2. When returning, follow [recovery after an interruption](#recover-after-an-interruption): reread this guide, run `python3 -B -m lab.workflow status`, and confirm the lifecycle. For an active workflow, reconcile current facts without changing its state. Only after an explicit request to continue a paused workflow, use `resume` with fresh hardware facts, requirements and the newly permitted file list. Resume rechecks approved file fingerprints read-only; it never runs discovery or takes actions.
 3. If resume is rejected, the paused plan and completed steps are stale. Record a corrected baseline with the `replace` command after fresh owner approval, then resume again. Never carry approval across a pause or a handoff.
 4. The `cancel` command is terminal: a cancelled store stays readable and refuses every later write. Start a new store for new work.
+5. Keep the optional `completion` checklist current so `status` and `handoff` show the evidence and the next unfinished step. A scope change invalidates recorded verification; re-derive the checklist under the new requirements. See [guided completion](docs/completion.md).
 
 ## Code and privacy
 
