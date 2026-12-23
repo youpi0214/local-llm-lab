@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "os": "Linux",
+  "arch": "x86_64",
+  "avx2": true,
+  "ram_mib": 65536,
+  "free_disk_mib": 262144,
+  "cpu_threads": 32,
+  "gpus": [
+    {
+      "vendor": "NVIDIA",
+      "name": "NVIDIA GeForce RTX 4090",
+      "architecture": "Ada",
+      "family": "RTX 40",
+      "compute_cap": "8.9",
+      "vram_mib": 24576,
+      "driver": "580.65",
+      "backend": "cuda",
+      "backend_version": "13.0"
+    }
+  ]
+}

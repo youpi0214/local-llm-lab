@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "os": "Linux",
+  "arch": "x86_64",
+  "avx2": true,
+  "ram_mib": 65536,
+  "free_disk_mib": 262144,
+  "cpu_threads": 32,
+  "gpus": [
+    {
+      "vendor": "AMD",
+      "name": "AMD Radeon RX 7900 XTX",
+      "architecture": "RDNA 3",
+      "family": "RX 7000",
+      "compute_cap": null,
+      "vram_mib": 24576,
+      "driver": "6.12.7",
+      "backend": "rocm",
+      "backend_version": "6.4"
+    },
+    {
+      "vendor": "AMD",
+      "name": "AMD Radeon RX 9070 XT",
+      "architecture": "RDNA 4",
+      "family": "RX 9000",
+      "compute_cap": null,
+      "vram_mib": 16384,
+      "driver": "6.12.7",
+      "backend": "rocm",
+      "backend_version": "6.4"
+    }
+  ]
+}

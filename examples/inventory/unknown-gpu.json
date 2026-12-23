@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "os": "Linux",
+  "arch": "x86_64",
+  "avx2": true,
+  "ram_mib": 32768,
+  "free_disk_mib": 131072,
+  "cpu_threads": 16,
+  "gpus": [
+    {
+      "vendor": "NVIDIA",
+      "name": null,
+      "architecture": null,
+      "family": null,
+      "compute_cap": null,
+      "vram_mib": 24576,
+      "driver": null,
+      "backend": null,
+      "backend_version": null
+    }
+  ]
+}

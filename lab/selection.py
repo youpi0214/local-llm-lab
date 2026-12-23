@@ -182,8 +182,21 @@ def constraints(model: dict, goals: dict, metrics: dict | None, check: dict) -> 
         check["status"] = "inspect"
 
 
-def compare(host: dict, models: list[dict], goals: dict, observations: dict) -> dict:
-    """Build a transparent shortlist, with a separate list of exclusions."""
+def compare(
+    host: dict,
+    models: list[dict],
+    goals: dict,
+    observations: dict,
+    engine_status: dict[str, str] | None = None,
+) -> dict:
+    """Build a transparent shortlist, with a separate list of exclusions.
+
+    ``engine_status`` maps a casefolded engine name to the compatibility
+    screening verdict for this host. When present, an engine screened
+    incompatible adds a ``compatibility`` conflict and an engine without
+    compatible evidence stays unknown, so no row claims compatibility that
+    the catalog cannot support. ``None`` keeps the hardware-only behavior.
+    """
 
     if goals["role"] not in ROLES or goals["priority"] not in PRIORITIES:
         raise ValueError("Invalid role or priority")
@@ -213,6 +226,14 @@ def compare(host: dict, models: list[dict], goals: dict, observations: dict) -> 
 
             if goals.get("engine") and goals["engine"].casefold() != model["engine"].casefold():
                 check["conflicts"].append("engine")
+
+            if engine_status is not None:
+                verdict = engine_status.get(model["engine"].casefold())
+
+                if verdict == "incompatible":
+                    check["conflicts"].append("compatibility")
+                elif verdict != "compatible":
+                    check["unknown"].append("compatibility")
 
             if goals.get("installed_only") and not model.get("detected"):
                 check["unknown"].append("engine_installation")

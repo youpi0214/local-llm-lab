@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "os": "Linux",
+  "arch": "x86_64",
+  "avx2": true,
+  "ram_mib": 32768,
+  "free_disk_mib": 131072,
+  "cpu_threads": 16,
+  "gpus": [
+    {
+      "vendor": "NVIDIA",
+      "name": "NVIDIA GeForce RTX 4060",
+      "architecture": "Ada",
+      "family": "RTX 40",
+      "compute_cap": "8.9",
+      "vram_mib": 8192,
+      "driver": "580.65",
+      "backend": "cuda",
+      "backend_version": "13.0"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+from . import accelerators
 from .discovery import DEFAULT_TOOLS, discover
 from .inventory import TOOL_ENGINES, inventory
 from .ranking import PRIORITIES
@@ -31,6 +32,9 @@ def build_parser() -> argparse.ArgumentParser:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--inspect", action="store_true", help="Inspect this inference host")
     source.add_argument("--simulate", type=Path, help="Use a hardware fixture instead")
+    source.add_argument(
+        "--inventory", type=Path, help="Use a strict manual accelerator inventory instead"
+    )
 
     base = parser.add_mutually_exclusive_group()
     base.add_argument("--catalog", type=Path, help="Replace the bundled profiles")
@@ -38,6 +42,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--local-profiles", type=Path, action="append", default=[])
     parser.add_argument(
         "--research", type=Path, action="append", default=[], help="Reviewed offline profile file"
+    )
+    parser.add_argument(
+        "--compatibility", type=Path, help="Optional engine compatibility catalog for this host"
     )
     parser.add_argument(
         "--model-dir", type=Path, action="append", default=[], help="List model basenames privately"
@@ -74,6 +81,13 @@ def inspect_inputs(args: argparse.Namespace) -> tuple[dict, dict]:
     for name in args.command:
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}", name):
             raise ValueError("Supply a command name without paths or arguments")
+
+    if args.inventory:
+        if args.command:
+            raise ValueError("A manual inventory cannot check PATH; remove --command")
+
+        host = accelerators.load_inventory(args.inventory)
+        return host, inventory(host, args.model_dir, [])
 
     extra = tuple(sorted((set(TOOL_ENGINES) | set(args.command)) - set(DEFAULT_TOOLS)))
     host = load_simulated_host(args.simulate) if args.simulate else discover(DEFAULT_TOOLS + extra)
@@ -112,7 +126,10 @@ def collect(args: argparse.Namespace, engines: list[str]) -> list[dict]:
 def report(args: argparse.Namespace) -> dict:
     """Read only explicitly selected sources and keep host identifiers out of output."""
 
-    if not args.inspect and not args.simulate:
+    if args.inventory and (args.inspect or args.simulate):
+        raise ValueError("Choose one host evidence source")
+
+    if not args.inspect and not args.simulate and not args.inventory:
         return {"questions": QUESTIONS, "guide": "docs/selection.md"}
 
     observations = {}
@@ -132,7 +149,9 @@ def report(args: argparse.Namespace) -> dict:
         not in (
             "inspect",
             "simulate",
+            "inventory",
             "catalog",
+            "compatibility",
             "evidence",
             "command",
             "local_profiles",
@@ -141,7 +160,15 @@ def report(args: argparse.Namespace) -> dict:
             "no_bundled",
         )
     }
-    result = compare(host, models, goals, observations)
+
+    compatibility = None
+    engine_status = None
+    if args.compatibility:
+        entries = accelerators.load_catalog(args.compatibility)
+        compatibility = accelerators.screen_host(host, entries)
+        engine_status = compatibility["by_engine"]
+
+    result = compare(host, models, goals, observations, engine_status)
     choices = result["shortlist"]
     leaders = [row["id"] for row in choices if row["rank"] == 1]
 
@@ -156,10 +183,22 @@ def report(args: argparse.Namespace) -> dict:
     }:
         missing.append(args.engine)
 
+    specialized = [
+        entry["id"]
+        for entry in (compatibility or {}).get("entries", [])
+        if entry["status"] == "compatible"
+    ]
+
     if missing:
         next_step = "Review uncovered engines with the owner before choosing. Add local profiles or request research permission."
     elif not choices:
-        next_step = "Check conflicts and missing data. Review alternatives before installation."
+        if specialized:
+            next_step = (
+                "A specialized engine build claims this accelerator, but no profile covers it. "
+                "Upstream claims are untested; review the exact revision with the owner first."
+            )
+        else:
+            next_step = "Check conflicts and missing data. Review alternatives before installation."
     elif len(leaders) > 1:
         next_step = "Tied candidates. Gather comparable task results before choosing a winner."
     else:
@@ -170,7 +209,9 @@ def report(args: argparse.Namespace) -> dict:
         "unprofiled_engines": missing,
         "profile_sources": sorted({model["origin"] for model in models}),
         "simulated": bool(args.simulate),
+        "manual_inventory": bool(args.inventory),
         "synthetic_evidence": observations.get("synthetic", False),
+        "compatibility": compatibility,
         "goals": goals,
         "output_reserve_tokens": OUTPUT_RESERVE_TOKENS,
         "leaders": leaders,
