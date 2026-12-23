@@ -1,11 +1,87 @@
 # Start with your own machine
 
-Open this checkout in a coding agent. You can also run every discovery step yourself with Python 3.12 or newer, using only the standard library.
+Local LLM Lab guides a newcomer from an empty folder to a verified local
+setup. Prefer a capable terminal agent; every step also works manually with
+Python 3.12 or newer and the standard library. The [README prompt](../README.md)
+is the one copyable starting point. It asks the agent to clone the latest
+published stable release, never main, and to read AGENTS.md before setup.
 
-> Read AGENTS.md. Help me set up local AI for my work. Ask what I need, inspect this machine, explain my options and show me a reversible plan before changing anything.
+## What your agent must do
 
-For a reproducible checkout, [start from a published tag](stable.md#first-ten-minutes).
-Try `python3 -B -m lab.rehearse` to see installation and rollback in disposable homes.
+[AGENTS.md](../AGENTS.md) owns the full contract at the top of the file. In
+short, the agent must:
+
+- Ask one question at a time, starting with your goals and what already works.
+- Preserve existing installations. Ask before inspecting hardware, sharing
+  data or making changes.
+- Show a reversible plan and get approval before downloads, configuration,
+  network changes, service actions or benchmarks.
+- Stay until a real request is answered through the chosen interface and away
+  access is verified, unless you decline each optional step separately.
+- Verify each accepted step, offer relevant tools and keep unresolved checks
+  open. Record progress privately with `lab.workflow` after your consent.
+- Reread AGENTS.md and the workflow status after compaction or handoff and
+  never assume past permission.
+
+## Get the release
+
+The agent obtains the code from the repository URL without a local checkout.
+From any trusted checkout you can preview and acquire the same release:
+
+```sh
+python3 -B -m lab.bootstrap check
+python3 -B -m lab.bootstrap preview
+python3 -B -m lab.bootstrap acquire --destination PATH --version VERSION --commit COMMIT --consent
+```
+
+`check` verifies prerequisites offline, asks the short interview questions
+and suggests safe alternatives when a tool is missing. `preview` reports the
+newest published stable version and its exact commit without writing
+anything. `acquire` downloads and verifies that release into a new folder
+only with `--consent`, and never touches existing folders. Both network
+steps refuse `LAB_OFFLINE=1` and use the shared [release primitives](../lab/releases.py).
+
+An agent working from the URL alone should perform the same verification by
+hand:
+
+1. Query the GitHub latest-release endpoint, not the newest tag. Reject
+   drafts, prereleases and malformed version tags.
+2. Confirm the exact `refs/tags/` ref. A branch may share the tag name, so
+   never resolve a bare name.
+3. Clone or fetch only that ref into a new folder. Keep every existing
+   installation untouched.
+4. Compare the peeled remote SHA with the local HEAD and the manifest and
+   version files before running any release code.
+5. On any failure, stop and use the manual steps below. Never fall back to
+   main.
+
+### Manual steps
+
+Read the [latest release](https://github.com/youpi0214/local-llm-lab/releases/latest)
+or query `https://api.github.com/repos/youpi0214/local-llm-lab/releases/latest`.
+Check the publication date and stable `vMAJOR.MINOR.PATCH` tag. Replace TAG
+below with that full tag. Use a fresh directory and stop if any command fails.
+If Git or GitHub access is unavailable, ask for help installing Git or use
+a previously verified checkout for offline planning. Do not overwrite existing work.
+
+```sh
+git ls-remote --tags https://github.com/youpi0214/local-llm-lab.git "refs/tags/TAG" "refs/tags/TAG^{}"
+mkdir lab-release
+cd lab-release
+git init
+git fetch --depth=1 --no-tags https://github.com/youpi0214/local-llm-lab.git refs/tags/TAG:refs/tags/TAG
+git checkout --detach "refs/tags/TAG^{commit}"
+git rev-parse HEAD
+```
+
+Compare HEAD with the remote peeled commit (the line ending in `^{}` if
+present, otherwise the single tag line). Read `version.txt` and the `.` field
+in `.release-please-manifest.json`. Both must equal TAG without the leading v.
+Stop on a mismatch. Open `AGENTS.md` in the verified folder.
+
+[First ten minutes](stable.md#first-ten-minutes) continues
+with the offline rehearsal, and `python3 -B -m lab.rehearse` demonstrates
+installation and rollback in disposable homes.
 
 ## First run
 

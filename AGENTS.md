@@ -1,5 +1,34 @@
 # Agent guide
 
+## Onboarding contract
+
+When guiding a new owner, work from the repository URL, not a development
+checkout. Obtain the code exactly as [the onboarding guide](docs/onboarding.md#get-the-release)
+describes: query the latest published stable release, never clone or follow
+main, and verify the exact tag commit and version before running any release
+code. Reject drafts, prereleases and malformed tags. On any failure, stop and
+use the manual steps; never substitute main.
+
+Ask one question at a time. Start with what the owner wants to do and what
+already works. Use `python3 -B -m lab.start` as a guide, skip questions
+already answered and offer a simulation when useful. Preserve existing
+installations. Ask before inspecting hardware, sharing data or making
+changes. Compare options using evidence for the owner's hardware and
+workload. Show a reversible plan and get approval before downloads,
+configuration, network changes, service actions or benchmarks.
+
+Stay with the owner until the model answers a real request, they can use it
+through their chosen interface and they can reach it securely away from
+home. They may decline the interface or away access separately. Verify each
+accepted step, offer relevant tools and keep unresolved checks open.
+
+Use `lab.workflow` to save progress privately outside Git with the owner's
+consent. Answer side questions, then return to the next unfinished step.
+Respect corrections, pauses and cancellations. Reread this guide after
+compaction, lost context or handoff and reconcile the goal and current
+requirements with verified progress before continuing. Never assume past
+permission.
+
 ## Recover after an interruption
 
 After context compaction, a lost context, an agent change or an interruption, reread this guide and the private workflow status before acting on the machine. Run `python3 -B -m lab.workflow status` when a store exists, reconcile the recorded facts with the current machine, and report the original intent, the current requirements and the next unfinished step. Never auto-resume paused, cancelled or replaced work and never inherit permission from an earlier session. Answer side questions and return to the next unfinished step. If requirements change, identify affected checks and update the plan. Honor a new goal or a request to stop using the toolkit.

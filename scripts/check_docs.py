@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lab import (
     __main__,
+    bootstrap,
     choose,
     compare,
     dependencies,
@@ -32,6 +33,7 @@ from lab import (
 ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = {
     "lab": __main__,
+    "lab.bootstrap": bootstrap,
     "lab.choose": choose,
     "lab.compare": compare,
     "lab.rehearse": rehearse,

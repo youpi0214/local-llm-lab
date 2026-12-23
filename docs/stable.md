@@ -125,6 +125,7 @@ consuming a report. Do not parse human status messages.
 | Guided planning | `lab.start` without arguments returns JSON questions. A selected route returns `path`, `guide`, `steps` and `simulated`. New route values may appear |
 | Discovery and plans | Documented `lab discover`, `plan`, `catalog`, `recommend`, `doctor` and `adapters` invocations keep their purposes. Recommendations retain `recommendations` and `not_recommended` |
 | Client lifecycle | `lab.deploy` preview, install, status, rollback and verified adoption. `lab.update` review, stage, preview, apply, rollback and recovery retain their approval boundaries |
+| Release bootstrap | `lab.bootstrap` check, preview and acquire. Both network steps refuse `LAB_OFFLINE=1`; acquire writes only into a new folder with explicit consent |
 | Profiles | UTF-8 JSON objects with integer `schema` 1 and a `models` array. [Deployment](recommendations.md) and [selection](selection.md#catalog-schema) entries have distinct requirements. Keep private files separate |
 | Extensions | [Adapter API v1](adapters.md) and the `api_version` reported by `lab adapters`. Unknown versions and duplicate registrations are rejected |
 
