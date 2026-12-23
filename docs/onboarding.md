@@ -59,8 +59,9 @@ synthetic replies. It cannot prove that a real model works.
 
 Record the result for each selected component as live, simulated, skipped
 or failed. Include a recovery command and the next unresolved decision.
-Keep that handoff outside Git. If a check fails, stop before replacing
-working settings and review the relevant guide.
+Keep that handoff outside Git. For a longer installation, record durable
+progress with [workflow checkpoints](workflow.md). If a check fails, stop
+before replacing working settings and review the relevant guide.
 
 ## Decide where inference belongs
 
