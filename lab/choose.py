@@ -57,6 +57,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--installed-only", action="store_true", help="Require engine detection on PATH"
     )
     parser.add_argument("--evidence", type=Path, help="Private observations for this workload")
+    parser.add_argument(
+        "--baseline",
+        metavar="ID",
+        help="Gate measured candidates against this matched shortlist id",
+    )
     parser.add_argument("--role", choices=ROLES, default="coding")
     parser.add_argument("--priority", choices=PRIORITIES, default="balanced")
     parser.add_argument("--backend", help="Bundled or custom backend identifier")
@@ -129,6 +134,9 @@ def report(args: argparse.Namespace) -> dict:
     if args.inventory and (args.inspect or args.simulate):
         raise ValueError("Choose one host evidence source")
 
+    if args.baseline and not args.evidence:
+        raise ValueError("A matched baseline requires --evidence")
+
     if not args.inspect and not args.simulate and not args.inventory:
         return {"questions": QUESTIONS, "guide": "docs/selection.md"}
 
@@ -153,6 +161,7 @@ def report(args: argparse.Namespace) -> dict:
             "catalog",
             "compatibility",
             "evidence",
+            "baseline",
             "command",
             "local_profiles",
             "research",
@@ -168,7 +177,7 @@ def report(args: argparse.Namespace) -> dict:
         compatibility = accelerators.screen_host(host, entries)
         engine_status = compatibility["by_engine"]
 
-    result = compare(host, models, goals, observations, engine_status)
+    result = compare(host, models, goals, observations, engine_status, baseline=args.baseline)
     choices = result["shortlist"]
     leaders = [row["id"] for row in choices if row["rank"] == 1]
 

@@ -22,8 +22,10 @@ The example schedules eight requests. Its model names and ports are placeholders
    Replace both IDs with exact shortlist IDs and set the model names and
    ports of trusted local servers. Confirm each engine build, quantization,
    backend and loaded model with the owner. Record these privately alongside
-   the inputs. Confirm no proxy, forwarding, paid service or automatic model
-   loading is involved. A loopback address alone cannot guarantee this.
+   the inputs, or directly in the optional `configurations` records and
+   `baseline` key described below. Confirm no proxy, forwarding, paid
+   service or automatic model loading is involved. A loopback address alone
+   cannot guarantee this.
 3. Replace the example cases with representative, non-sensitive tasks with
    unambiguous answers. For coding, try asking for the output of a short
    function on an edge case. For extraction, ask for a field from a synthetic
@@ -45,6 +47,71 @@ It cannot authenticate the person running the command.
 ```sh
 python3 -B -m lab.compare SHORTLIST.json WORKLOAD.json --approve APPROVAL --out PRIVATE_RUN
 ```
+
+## Configuration records and baseline
+
+The spec accepts two optional keys beyond the required ones. Both stay
+inside the spec and are therefore bound into the `approval` fingerprint:
+any change to them requires a new approval.
+
+`configurations` maps a candidate ID to the reviewed facts about that
+combination. Record what the owner confirmed; an omitted fact stays
+unknown. Text fields are short non-empty strings and the feature flags are
+booleans. Unknown fields or candidate IDs abort the preview.
+
+```json
+{
+  "configurations": {
+    "llama.cpp/qwen3-4b-q4_k_m/cpu": {
+      "model_revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+      "engine_build": "b6420",
+      "quant": "Q4_K_M",
+      "cpu": "Zen 4, 16 threads",
+      "ram_bandwidth": "83.2 GB/s",
+      "ram": "64 GiB DDR5",
+      "storage": "NVMe PCIe 4.0",
+      "gpu": "none",
+      "kv_cache": "Q8_0",
+      "offload": "none",
+      "expert_placement": "not applicable",
+      "caching": "warm, weights pinned",
+      "nvme_streaming": false,
+      "speculation": false,
+      "mtp": false,
+      "prefix_cache": false,
+      "kernels": "AVX2"
+    }
+  }
+}
+```
+
+`baseline` names one candidate ID as the reference combination. With a
+baseline, the report adds:
+
+- Quality gate. A candidate with a lower total score, one that loses a case the baseline fully passed
+  (every repeat correct), or that fails stability (errors or an incomplete
+  grid), cannot lead and is withheld from `evidence.json`, so it cannot
+  leak into a later [selection](selection.md) run. The unchanged rule that
+  any failed slot suppresses leadership still applies.
+  `uncertainty.gated` lists the withheld IDs.
+- `tradeoffs`: per-goal speed, latency, quality and memory shifts of every
+  other candidate against the baseline medians. Each shift reports its
+  value, its change and a `better`, `worse`, `equal` or `unknown` status,
+  plus whether the candidate is gated.
+- `negative_findings`: regressions, stability errors, incomplete grids and
+  unmet or unverifiable goal limits, per candidate.
+
+`comparison_kind` separates an equal-model precision engine comparison
+from a configuration tradeoff and a model comparison. Varying an engine and another recorded setting together gives a mixed comparison. Missing controls still limit attribution.
+
+- `engine`: one model revision and quantization with several engine builds.
+- `configuration`: one engine build and one model revision and
+  quantization, differing runtime knobs.
+- `model`: differing model revisions or quantizations.
+- `mixed`: more than one dimension differs.
+- `unknown`: records do not cover every candidate, an identity field
+  (`model_revision`, `engine_build` or `quant`) is missing or blank, or all
+  records are identical.
 
 ## Bounds and compatibility
 
@@ -68,7 +135,10 @@ python3 -B -m lab.compare SHORTLIST.json WORKLOAD.json --approve APPROVAL --out 
 ## Interpret results
 
 `report.json` records settings, a suite fingerprint, request order, errors,
-observed input tokens, timing ranges, medians and rankings. Keep the two
+observed input tokens, timing ranges, medians and rankings. The settings
+block keeps the whole spec minus prompts, including the optional
+`configurations` and `baseline`, next to the suite fingerprint and the
+approval, so a private run stays reproducible and auditable. Keep the two
 original files to reproduce a run. Reports omit prompts and answers but
 include private model names and ports. Do not publish them automatically.
 
@@ -87,10 +157,16 @@ include private model names and ports. Do not publish them automatically.
   candidates meeting the measured limits. Unknown power blocks a power cap.
   Ties remain ties. Ranges describe this small sample only. Repeat under
   similar load and check quality before adopting any result.
+- With a baseline, gated candidates are absent from `leaders`, `ranking` and
+  `evidence`; `tradeoffs`, `negative_findings` and `uncertainty.gated`
+  explain why. Review the negative findings before adopting any faster
+  option.
 
 When available, pass `--evidence PRIVATE_RUN/evidence.json` to the original
 selection command with the same role, context, concurrency and profiles.
-A broader shortlist with unmeasured entries can remain tied.
+A broader shortlist with unmeasured entries can remain tied. To keep a
+measured reference from being undercut, add `--baseline SHORTLIST_ID`
+there; the matched gate is described in [selection](selection.md).
 
 ## Troubleshooting and cleanup
 
@@ -100,3 +176,5 @@ incomplete output. Check the actual service and prompt budget before a new
 preview. An interruption can leave an empty directory. Use a fresh directory
 for the next authorized run. Delete only the private outputs you no longer
 need. There is no service installation to undo.
+
+See [specialized engine evidence](engine-evidence.md) for candidate research and controlled trials.

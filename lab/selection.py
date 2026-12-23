@@ -188,6 +188,7 @@ def compare(
     goals: dict,
     observations: dict,
     engine_status: dict[str, str] | None = None,
+    baseline: str | None = None,
 ) -> dict:
     """Build a transparent shortlist, with a separate list of exclusions.
 
@@ -196,6 +197,12 @@ def compare(
     incompatible adds a ``compatibility`` conflict and an engine without
     compatible evidence stays unknown, so no row claims compatibility that
     the catalog cannot support. ``None`` keeps the hardware-only behavior.
+
+    ``baseline`` opts into a matched baseline gate on measured evidence.
+    The named shortlist id must appear in the evidence; candidates measured
+    on another suite conflict with ``baseline_suite`` and candidates below
+    the baseline quality conflict with ``baseline_quality``. Rows without
+    measurements stay unknown, never fabricated.
     """
 
     if goals["role"] not in ROLES or goals["priority"] not in PRIORITIES:
@@ -215,6 +222,23 @@ def compare(
         raise ValueError("Quality must be a percentage")
 
     metrics = evidence(observations, goals)
+    baseline_info = None
+
+    if baseline is not None:
+        if not metrics:
+            raise ValueError("A matched baseline requires evidence rows")
+
+        if baseline not in metrics:
+            raise ValueError("Matched baseline is missing from evidence")
+
+        reference = metrics[baseline]
+        baseline_info = {
+            "id": baseline,
+            "suite": reference["suite"],
+            "quality_pct": reference["quality_pct"],
+            "gated": [],
+        }
+
     candidates, excluded = [], []
     for model in models:
         for backend in model["backends"]:
@@ -239,6 +263,18 @@ def compare(
                 check["unknown"].append("engine_installation")
 
             row = metrics.pop(key, None)
+
+            if baseline_info is not None and row is None:
+                check["unknown"].append("baseline_quality")
+
+            if baseline_info is not None and row is not None:
+                if row["suite"] != baseline_info["suite"]:
+                    check["conflicts"].append("baseline_suite")
+                    baseline_info["gated"].append(key)
+                elif row["quality_pct"] < baseline_info["quality_pct"]:
+                    check["conflicts"].append("baseline_quality")
+                    baseline_info["gated"].append(key)
+
             constraints(model, goals, row, check)
 
             if check["status"] != "candidate":
@@ -272,4 +308,5 @@ def compare(
     return {
         "shortlist": rank(candidates, goals["priority"]) if candidates else [],
         "excluded": excluded,
+        "baseline": baseline_info,
     }
