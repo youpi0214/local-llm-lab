@@ -1,10 +1,9 @@
 # Optimization advice
 
 `python3 -B -m lab.choose --advise` adds a read-only optimization advisor to
-a comparison. It shipped with v1.2.0. It never installs, starts, stops or
-modifies anything, never executes a model, and never prints host values. A
-shortlist is never permission to deploy, and advice is never permission to
-tune.
+a comparison. It never installs, starts, stops or modifies anything, never
+executes a model, and never prints host values. A shortlist is never
+permission to deploy, and advice is never permission to tune.
 
 ## Run it
 
