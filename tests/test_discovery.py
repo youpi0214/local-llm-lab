@@ -30,7 +30,30 @@ CPUINFO_NO_AVX2 = "processor\t: 0\nflags\t\t: fpu vme de sse2\n"
 
 CPUINFO_NO_FLAGS = "processor\t: 0\nprocessor\t: 1\n"
 
-NVIDIA_CSV = "NVIDIA GeForce RTX 4090, 24576, 8.9\nNVIDIA H100 80GB HBM3, 81559, [N/A]\n"
+NVIDIA_CSV = (
+    "NVIDIA GeForce RTX 4090, 24576, 8.9, 580.65\n"
+    "NVIDIA H100 80GB HBM3, 81559, [N/A], 580.65\n"
+)
+
+ROCM_PRODUCT_NAMES = """=======================================================
+ROCm System Management Interface
+=======================================================
+GPU[0] : Card Series:      AMD Radeon RX 9070 XT
+GPU[0] : Card Model:       0x744C
+GPU[0] : Card Vendor:      Advanced Micro Devices, Inc. [AMD/ATI]
+"""
+
+GPU_RECORD_KEYS = {
+    "vendor",
+    "name",
+    "architecture",
+    "family",
+    "compute_cap",
+    "vram_mib",
+    "driver",
+    "backend",
+    "backend_version",
+}
 
 EXPECTED_KEYS = {
     "os",
@@ -130,17 +153,32 @@ class NvidiaTests(unittest.TestCase):
                 {
                     "vendor": "NVIDIA",
                     "name": "NVIDIA GeForce RTX 4090",
+                    "architecture": "Ada",
+                    "family": "RTX 40",
                     "vram_mib": 24576,
                     "compute_cap": "8.9",
+                    "driver": "580.65",
+                    "backend": None,
+                    "backend_version": None,
                 },
                 {
                     "vendor": "NVIDIA",
                     "name": "NVIDIA H100 80GB HBM3",
+                    "architecture": None,
+                    "family": None,
                     "vram_mib": 81559,
                     "compute_cap": None,
+                    "driver": "580.65",
+                    "backend": None,
+                    "backend_version": None,
                 },
             ],
         )
+
+    def test_records_expose_the_documented_keys(self):
+        with mock.patch.object(discovery, "_run", return_value=NVIDIA_CSV):
+            for gpu in discovery._nvidia_gpus():
+                self.assertEqual(set(gpu), GPU_RECORD_KEYS)
 
     def test_query_never_requests_identifiers(self):
         with mock.patch.object(discovery, "_run", return_value="") as run:
@@ -161,6 +199,76 @@ class NvidiaTests(unittest.TestCase):
 
         self.assertEqual(len(gpus), 1)
         self.assertIsNone(gpus[0]["vram_mib"])
+        self.assertEqual(gpus[0]["compute_cap"], "9.0")
+        # A three-field answer predates driver_version: unknown, never zero.
+        self.assertIsNone(gpus[0]["driver"])
+
+    def test_free_memory_bounds_the_available_budget(self) -> None:
+        with mock.patch.object(discovery, "_run", return_value="RTX 4090, 24576, 8.9, 580, 8192"):
+            self.assertEqual(discovery._nvidia_gpus()[0]["vram_mib"], 8192)
+
+    def test_driver_placeholder_is_unknown(self):
+        with mock.patch.object(discovery, "_run", return_value="GPU X, 100, 8.9, [N/A]\n"):
+            gpus = discovery._nvidia_gpus()
+
+        self.assertIsNone(gpus[0]["driver"])
+
+
+class AmdTests(unittest.TestCase):
+    def test_rocm_series_parsed_from_product_query(self):
+        self.assertEqual(discovery._rocm_series(ROCM_PRODUCT_NAMES), ["AMD Radeon RX 9070 XT"])
+
+    def test_rocm_series_ignores_identifiers_and_junk(self):
+        self.assertEqual(discovery._rocm_series("GPU[0] : Card Model: 0x744C\nnonsense\n"), [])
+        self.assertEqual(discovery._rocm_series(None), [])
+
+    def test_amd_query_proves_rocm_backend_without_version(self):
+        with mock.patch.object(discovery, "_run", return_value=ROCM_PRODUCT_NAMES) as run:
+            gpus = discovery._amd_gpus()
+
+        self.assertEqual(run.call_args.args[0], ["rocm-smi", "--showproductname"])
+        self.assertEqual(
+            gpus,
+            [
+                {
+                    "vendor": "AMD",
+                    "name": "AMD Radeon RX 9070 XT",
+                    "architecture": "RDNA 4",
+                    "family": "RX 9000",
+                    "compute_cap": None,
+                    "vram_mib": None,
+                    "driver": None,
+                    "backend": "rocm",
+                    "backend_version": None,
+                }
+            ],
+        )
+
+    def test_missing_rocm_utility_is_unknown_not_absent(self):
+        with mock.patch.object(discovery.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertEqual(discovery._amd_gpus(), [])
+
+    def test_enrichment_fills_a_single_unnamed_amd_card(self):
+        gpus = [
+            discovery._gpu_record("AMD", None, 16384, None),
+            discovery._gpu_record("Intel", None, None, None),
+        ]
+
+        with mock.patch.object(discovery, "_run", return_value=ROCM_PRODUCT_NAMES):
+            discovery._enrich_amd_names(gpus)
+
+        self.assertEqual(gpus[0]["name"], "AMD Radeon RX 9070 XT")
+        self.assertEqual(gpus[0]["backend"], "rocm")
+        self.assertIsNone(gpus[1]["name"])
+
+    def test_enrichment_skips_ambiguous_counts(self):
+        gpus = [discovery._gpu_record("AMD", None, 16384, None)] * 2
+
+        with mock.patch.object(discovery, "_run", return_value=ROCM_PRODUCT_NAMES):
+            discovery._enrich_amd_names(gpus)
+
+        self.assertIsNone(gpus[0]["name"])
+        self.assertIsNone(gpus[0]["backend"])
 
 
 class LinuxDiscoverTests(unittest.TestCase):
@@ -241,6 +349,35 @@ class LinuxDiscoverTests(unittest.TestCase):
             discovery.discover()
             disk_usage.assert_called_once_with(os.path.expanduser("~"))
 
+    def test_linux_amd_names_filled_by_rocm_query(self):
+        def read_text(path: str) -> str | None:
+            if path == "/sys/class/drm/card0/device/vendor":
+                return "0x1002"
+
+            if path == "/sys/class/drm/card0/device/mem_info_vram_total":
+                return str(16 * 1024**3)
+
+            return None
+
+        with (
+            mock.patch.object(discovery.platform, "system", return_value="Linux"),
+            mock.patch.object(discovery.platform, "machine", return_value="x86_64"),
+            mock.patch.object(discovery, "_read_text", side_effect=read_text),
+            mock.patch.object(discovery, "_run", return_value=ROCM_PRODUCT_NAMES),
+            mock.patch.object(discovery.shutil, "which", return_value=None),
+            mock.patch.object(
+                discovery.shutil, "disk_usage", return_value=_fake_disk_usage(10 * 1024 * 1024)
+            ),
+            mock.patch.object(discovery.os, "cpu_count", return_value=4),
+        ):
+            result = discovery.discover(tools=())
+
+        self.assertEqual(len(result["gpus"]), 1)
+        self.assertEqual(result["gpus"][0]["vendor"], "AMD")
+        self.assertEqual(result["gpus"][0]["name"], "AMD Radeon RX 9070 XT")
+        self.assertEqual(result["gpus"][0]["vram_mib"], 16384)
+        self.assertEqual(result["gpus"][0]["backend"], "rocm")
+
 
 class DarwinDiscoverTests(unittest.TestCase):
     def _discover(self, memsize=None, leaf7=None):
@@ -315,6 +452,28 @@ class WindowsDiscoverTests(unittest.TestCase):
         self.assertIsNone(result["avx2"])  # unknown, never inferred False
         self.assertEqual(result["cpu_threads"], 16)
         self.assertEqual(result["tools"], ["git"])
+
+    def test_windows_amd_uses_rocm_query(self):
+        def run(args):
+            return ROCM_PRODUCT_NAMES if args[0] == "rocm-smi" else None
+
+        with (
+            mock.patch.object(discovery.platform, "system", return_value="Windows"),
+            mock.patch.object(discovery.platform, "machine", return_value="AMD64"),
+            mock.patch.object(discovery, "_windows_ram_mib", return_value=32000),
+            mock.patch.object(discovery, "_run", side_effect=run),
+            mock.patch.object(discovery.shutil, "which", return_value=None),
+            mock.patch.object(
+                discovery.shutil, "disk_usage", return_value=_fake_disk_usage(50 * 1024 * 1024)
+            ),
+            mock.patch.object(discovery.os, "cpu_count", return_value=16),
+        ):
+            result = discovery.discover(tools=())
+
+        self.assertEqual([gpu["vendor"] for gpu in result["gpus"]], ["AMD"])
+        self.assertEqual(result["gpus"][0]["name"], "AMD Radeon RX 9070 XT")
+        # The product query reports no VRAM: unknown stays unknown.
+        self.assertIsNone(result["gpus"][0]["vram_mib"])
 
 
 class ContractTests(unittest.TestCase):

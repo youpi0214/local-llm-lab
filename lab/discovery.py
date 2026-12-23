@@ -15,6 +15,7 @@ import io
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 from collections.abc import Sequence
@@ -139,18 +140,58 @@ def _parse_cpuinfo(text: str) -> tuple[int | None, bool | None]:
     return (threads or None), avx2
 
 
+def _known_value(text: str) -> str | None:
+    """Treat blank and nvidia-smi placeholders as unknown."""
+
+    return text if text not in ("", "N/A", "[N/A]") else None
+
+
+def _gpu_record(
+    vendor: str,
+    name: str | None,
+    vram_mib: int | None,
+    compute_cap: str | None,
+    driver: str | None = None,
+    backend: str | None = None,
+    backend_version: str | None = None,
+) -> dict:
+    """One accelerator record with explicit unknowns; never host identifiers."""
+
+    architecture = family = None
+    if vendor == "NVIDIA" and compute_cap == "8.9":
+        architecture = "Ada"
+        if re.search(r"\bRTX 40[56789]0\b", name or "", re.I):
+            family = "RTX 40"
+    elif vendor == "AMD" and re.search(r"\bRX 90[67]0(?: XT)?$", name or "", re.I):
+        architecture, family = "RDNA 4", "RX 9000"
+
+    return {
+        "vendor": vendor,
+        "name": name,
+        "architecture": architecture,
+        "family": family,
+        "compute_cap": compute_cap,
+        "vram_mib": vram_mib,
+        "driver": driver,
+        "backend": backend,
+        "backend_version": backend_version,
+    }
+
+
 def _nvidia_gpus() -> list[dict]:
     """NVIDIA GPUs via ``nvidia-smi`` CSV output.
 
     An empty list means *not detected*, not "no NVIDIA hardware": the utility
     may be missing or the driver stack may be down. Serial numbers are
-    deliberately not queried so no host identifiers leave the process.
+    deliberately not queried so no host identifiers leave the process. The
+    driver version is read-only evidence; the CUDA runtime version stays
+    unknown here and belongs to the manual inventory.
     """
 
     out = _run(
         [
             "nvidia-smi",
-            "--query-gpu=name,memory.total,compute_cap",
+            "--query-gpu=name,memory.total,compute_cap,driver_version,memory.free",
             "--format=csv,noheader,nounits",
         ]
     )
@@ -171,21 +212,73 @@ def _nvidia_gpus() -> list[dict]:
         except ValueError:
             vram = None
 
-        cap = row[2].strip()
-
-        if cap in ("", "N/A", "[N/A]"):
-            cap = None
+        if len(row) >= 5:
+            free = row[4].strip()
+            vram = min(int(free), vram) if free.isdecimal() and vram is not None else None
 
         gpus.append(
-            {
-                "vendor": "NVIDIA",
-                "name": name,
-                "vram_mib": vram,
-                "compute_cap": cap,
-            }
+            _gpu_record(
+                "NVIDIA",
+                name,
+                vram,
+                _known_value(row[2].strip()),
+                driver=_known_value(row[3].strip()) if len(row) > 3 else None,
+            )
         )
 
     return gpus
+
+
+def _rocm_series(out: str | None) -> list[str]:
+    """Product series per GPU from ``rocm-smi --showproductname`` output.
+
+    Only ``GPU[n] : Card Series:`` lines are read. Card model hex IDs and
+    vendor strings are ignored, and an unparseable answer stays unknown.
+    """
+
+    if not out:
+        return []
+
+    names: dict[int, str] = {}
+
+    for line in out.splitlines():
+        match = re.match(r"^GPU\[(\d+)\]\s*:\s*Card Series:\s*(.+?)\s*$", line)
+
+        if match and 0 < len(match[2]) <= 120:
+            names[int(match[1])] = match[2]
+
+    return [names[index] for index in sorted(names)]
+
+
+def _amd_gpus() -> list[dict]:
+    """AMD GPUs via ``rocm-smi`` where available.
+
+    A working query proves the ROCm management stack is present, so records
+    carry ``backend: rocm`` with an unknown version. Product names come from
+    the bounded query; VRAM stays unknown because the product query does not
+    report it. An empty list means unknown, never absent hardware.
+    """
+
+    names = _rocm_series(_run(["rocm-smi", "--showproductname"]))
+
+    return [_gpu_record("AMD", name, None, None, backend="rocm") for name in names]
+
+
+def _enrich_amd_names(gpus: list[dict]) -> None:
+    """Fill unknown AMD product names from ``rocm-smi``.
+
+    sysfs card order and rocm-smi GPU order are not guaranteed to align, so
+    names are only filled for a single unambiguous AMD device; anything else stays unknown.
+    """
+
+    unnamed = [gpu for gpu in gpus if gpu["vendor"] == "AMD" and gpu["name"] is None]
+    names = _rocm_series(_run(["rocm-smi", "--showproductname"]))
+
+    if len(names) != 1 or len(unnamed) != 1:
+        return
+
+    for gpu, name in zip(unnamed, names):
+        gpu.update(_gpu_record("AMD", name, gpu.get("vram_mib"), None, backend="rocm"))
 
 
 def _drm_gpus() -> list[dict]:
@@ -201,11 +294,11 @@ def _drm_gpus() -> list[dict]:
         if vendor:
             raw = (_read_text(device + "mem_info_vram_total") or "").strip()
             result.append(
-                dict(
-                    vendor=vendor,
-                    name=None,
-                    compute_cap=None,
-                    vram_mib=int(raw) // _MIB if raw.isdecimal() else None,
+                _gpu_record(
+                    vendor,
+                    None,
+                    int(raw) // _MIB if raw.isdecimal() else None,
+                    None,
                 )
             )
 
@@ -277,7 +370,11 @@ def discover(tools: Sequence[str] = DEFAULT_TOOLS) -> dict:
 
     Keys: ``os``, ``arch``, ``ram_mib``, ``free_disk_mib``, ``cpu_threads``,
     ``avx2``, ``gpus``, ``tools``. ``None`` / empty values mean *unknown*,
-    never confirmed absence of hardware.
+    never confirmed absence of hardware. Each GPU record carries ``vendor``,
+    ``name``, ``architecture``, ``family``, ``compute_cap``, ``vram_mib``,
+    ``driver``, ``backend`` and ``backend_version``; architecture, family and
+    runtime versions stay unknown unless a vendor query or the manual
+    inventory establishes them.
     """
 
     os_name = _detect_os()
@@ -316,7 +413,12 @@ def discover(tools: Sequence[str] = DEFAULT_TOOLS) -> dict:
     info["gpus"] = _nvidia_gpus()
 
     if os_name == "Linux" and not info["gpus"]:
-        info["gpus"] = _drm_gpus()
+        info["gpus"] = _drm_gpus() or _amd_gpus()
+    elif os_name == "Windows" and not info["gpus"]:
+        info["gpus"] = _amd_gpus()
+
+    if any(gpu["name"] is None and gpu["vendor"] == "AMD" for gpu in info["gpus"]):
+        _enrich_amd_names(info["gpus"])
 
     info["tools"] = _available_tools(tools)
 

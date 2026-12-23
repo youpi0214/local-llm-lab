@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "basalt-ada",
+      "engine": "basalt-ada",
+      "label": "Basalt-Ada for NVIDIA Ada (sm_89)",
+      "source": "https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.10.0-ada.2",
+      "revision": "v0.10.0-ada.2",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux",
+          "Windows"
+        ],
+        "arch": [
+          "x86_64",
+          "amd64"
+        ],
+        "gpu_vendor": "NVIDIA",
+        "gpu_architecture": [
+          "Ada"
+        ],
+        "compute_cap": [
+          "8.9"
+        ],
+        "driver_min": "580",
+        "backend": "cuda",
+        "backend_min": "13.0"
+      },
+      "quantizations": [
+        "Q4_K",
+        "Q6_K",
+        "STQ"
+      ],
+      "formats": [
+        "GGUF",
+        "STQ"
+      ],
+      "notes": [
+        "Upstream: NVIDIA Ada sm_89, RTX 40 class only.",
+        "Linux x86-64 builds require AVX2; Windows builds target x86-64.",
+        "Driver R580 or newer with CUDA 13 and cuBLAS.",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
+      "id": "caldera-rdna4",
+      "engine": "caldera",
+      "label": "caldera, an AMD RDNA4 HIP/ROCm Basalt fork",
+      "source": "https://github.com/yassinsolim/caldera",
+      "revision": "unpinned",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux",
+          "Windows"
+        ],
+        "gpu_vendor": "AMD",
+        "gpu_architecture": [
+          "RDNA 4"
+        ],
+        "backend": "rocm",
+        "gpu_family": [
+          "RX 9000"
+        ]
+      },
+      "quantizations": [
+        "STQ"
+      ],
+      "formats": [
+        "STQ"
+      ],
+      "notes": [
+        "Upstream: RDNA4 gfx1200/gfx1201, including RX 9060 XT and RX 9070 XT.",
+        "Linux and Windows; HIP/ROCm runtime required.",
+        "Carries Qwen4-35B-A3B with STQ.",
+        "The revision is unpinned; the exact build was not tested here."
+      ]
+    }
+  ]
+}

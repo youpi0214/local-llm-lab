@@ -18,8 +18,13 @@ flags, then run again.
 ## Goals and flags
 
 - `--inspect` probes this inference host. It is mutually exclusive with
-  `--simulate`.
+  `--simulate` and `--inventory`.
 - `--simulate PATH` uses a hardware fixture instead of probing.
+- `--inventory PATH` uses a strict manual accelerator inventory instead of
+  probing or a fixture. See [manual inventory](#manual-inventory-schema).
+- `--compatibility PATH` adds an optional [engine compatibility
+  catalog](#compatibility-catalog-schema) for this host. It never changes the
+  profile catalog.
 - `--role` picks the workload. Choices are `coding`, `chat` and `agent`.
   The default is `coding`.
 - `--priority` picks the ranking goal. Choices are `balanced` (default),
@@ -112,7 +117,7 @@ tokens it requires new measurements. Its kv_kib is zero because the
 measurements already include cache. A separate peak_source and peak_input
 are required for hybrid profiles.
 
-Screening uses GPU 0 only. Memory is never added across GPUs. Capacity rules
+Ranking uses GPU 0. See `other_devices` for the separate screens of additional GPUs. Memory is never added across GPUs. Capacity rules
 are inclusive minimums, and free memory under load can be lower than the
 totals. The report always says the capacity is an estimate.
 
@@ -150,6 +155,132 @@ python3 -B -m lab.choose --inspect --no-bundled --command my-runner --model-dir 
   The comparison itself performs no web research or installations.
 
 With two or more eligible local services, offer a [private comparison](comparisons.md) before recommending a change.
+
+## Accelerator evidence
+
+`--inspect` reuses [host discovery](platforms.md). For accelerators it runs
+bounded read-only vendor queries where the tools exist: `nvidia-smi` reports
+the product name, total VRAM, compute capability and driver version, and
+`rocm-smi --showproductname` reports AMD product names. On Linux the sysfs
+PCI scan still supplies vendor and VRAM when no vendor tool answers. A
+missing utility means *unknown*, never absent hardware, and no serial
+numbers, UUIDs or device paths are queried. GPU architecture, product family
+and CUDA or ROCm runtime versions stay unknown from discovery; the manual
+inventory records them.
+
+### Manual inventory schema
+
+`--inventory PATH` replaces probing with owner-confirmed facts. The file is a
+strict schema-1 JSON object; unknown fields abort the run. Every evidence
+field may be `null`, which stays unknown.
+
+```json
+{
+  "schema": 1,
+  "os": "Linux",
+  "arch": "x86_64",
+  "avx2": true,
+  "ram_mib": 65536,
+  "free_disk_mib": 262144,
+  "cpu_threads": 32,
+  "gpus": [
+    {
+      "vendor": "NVIDIA",
+      "name": "NVIDIA GeForce RTX 4090",
+      "architecture": "Ada",
+      "family": "RTX 40",
+      "compute_cap": "8.9",
+      "vram_mib": 24576,
+      "driver": "580.65",
+      "backend": "cuda",
+      "backend_version": "13.0"
+    }
+  ]
+}
+```
+
+- `os` is `Linux`, `Windows` or `Darwin`. `arch`, `avx2`, `ram_mib`,
+  `free_disk_mib` and `cpu_threads` may be null.
+- Each device lists the exact GPU, its architecture and family, usable VRAM
+  (`vram_mib` on that one card), the driver version and the backend name and
+  version, for example `cuda` or `rocm`. Multiple devices are allowed, up to
+  16.
+- The report never prints device values. Keep the file private and outside
+  Git.
+
+The examples under `examples/inventory/` are synthetic fixtures, including
+fictional driver versions. They demonstrate the schema, not real machines.
+
+### Compatibility catalog schema
+
+`--compatibility PATH` loads an optional, extensible catalog of engine
+builds. The bundled `configs/compatibility.json` is not loaded unless you
+pass it. Each entry carries:
+
+- An `id` and the `engine` it extends.
+- A `source` URL, the exact `revision`, and the `verified` date on which a
+  reviewer last checked that source.
+- A `maintenance` state (`active`, `maintenance`, `unmaintained`, `unknown`)
+  and an `evidence` class (`upstream_claim`, `verified`, `measured`).
+- Explicit `constraints` for the supported scope. Optional `quantizations`,
+  `formats` and `notes`; an empty list means "not declared".
+
+Constraint keys and how screening reads them:
+
+| Key | Evidence | Rule |
+|---|---|---|
+| `os`, `arch` | host | membership, case-insensitive |
+| `avx2` | host | must be true |
+| `gpu_vendor`, `gpu_architecture`, `gpu_family`, `compute_cap` | GPU 0 | membership, case-insensitive |
+| `vram_mib`, `ram_mib`, `free_disk_mib` | GPU 0 / host | inclusive minimum |
+| `driver_min`, `backend_min` | GPU 0 | dotted version minimum |
+| `backend` | GPU 0 | exact match, case-insensitive |
+
+Version fields (`driver`, `backend_version`, `driver_min`, `backend_min`)
+must be plain dotted numbers such as `580` or `13.0`. An unparseable version
+conflicts rather than passing.
+
+### Screening rules
+
+- Ranking uses GPU 0 only. Memory is never summed across devices, and
+  a verdict never falls through to a later device.
+- A missing evidence value keeps the verdict `unknown`. An entry is
+  `compatible` only when every declared constraint has matching evidence.
+  Never claim compatibility on missing evidence.
+- Results order specialized builds first, by the number of device-specific
+  constraints, then by id. Generic fallbacks stay listed.
+- With `--compatibility`, every compared profile needs compatibility evidence
+  for its engine on this host. An engine screened `incompatible` adds a
+  `compatibility` conflict; an engine with `unknown` or no entry stays
+  `inspect`, so no row claims what the catalog cannot support. Extend the
+  catalog or drop the flag; nothing is installed.
+- PATH detection, installation state and popularity never add rank or score.
+  A detected manager such as Ollama does not win by detection.
+- `upstream_claim` verdicts repeat what the source says. They are not tested
+  builds; review the exact revision before any deployment decision.
+
+Use the exact engine name `basalt-ada` or `caldera` in local profiles.
+A generic Basalt build cannot inherit either fork's support. On NVIDIA the
+live probe caps VRAM at currently free memory. For manual inventories use
+available memory after reserves. Confirm usable memory separately on AMD.
+A management utility alone cannot verify runtime libraries or kernel support.
+
+The bundled entries record two reviewed upstream claims from 2026-12-23:
+Basalt-Ada `v0.10.0-ada.2` for NVIDIA Ada sm_89 (RTX 40 class, Linux x86-64
+with AVX2 or Windows, driver R580+ with CUDA 13 and cuBLAS) and the caldera
+AMD HIP/ROCm fork for RDNA4 gfx1200/gfx1201 (including RX 9060 XT and
+RX 9070 XT, Linux and Windows, STQ Qwen4-35B-A3B). Both are upstream claims;
+neither exact build was tested here.
+
+For a synthetic walkthrough with no host access:
+
+```sh
+python3 -B -m lab.choose --inventory examples/inventory/rtx-4090.json --compatibility configs/compatibility.json
+```
+
+The reply reports `manual_inventory: true`, a `compatibility` section with
+the specialized-first verdicts and a `by_engine` summary, and the usual
+exclusion reasons. No device value appears in the output.
 
 ## Catalog schema
 
@@ -237,6 +368,9 @@ model with an API cost is excluded.
 
 `--inspect` runs discovery locally, but hardware details can still identify a
 machine. Keep host inventories private and never commit raw discovery output.
+A manual inventory holds the same class of details; keep it outside Git. A
+compatibility catalog contains only reviewed public claims, but the verdicts
+describe your machine, so keep reports private too.
 
 Evidence files hold private observations. Keep them outside Git. `lab.choose`
 makes no network calls and uploads nothing.
@@ -258,6 +392,12 @@ of the measured category and review candidates before any live trial.
 Add catalog entries with pinned sources, licenses, quantization and capacity
 numbers. Write the capacity assumptions down. Include one unsupported case
 and one unknown case. Never bundle weights. See [CONTRIBUTING](../CONTRIBUTING.md).
+
+Add compatibility entries with a source URL, revision, verified date,
+maintenance state, evidence class and explicit constraints. Record only what
+the source claims; label untested builds `upstream_claim` and keep unpinned
+revisions visible. Re-check a `verified` date when you reuse an entry, and
+re-run the fixture tests when the schema changes.
 
 Keep the demo evidence synthetic and its keys in sync with catalog ids. When
 the catalog changes, re-run the demo commands above and confirm the tie or
