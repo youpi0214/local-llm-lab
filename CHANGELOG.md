@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/youpi0214/local-llm-lab/compare/v1.0.0...v1.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **licensing:** add Apache 2.0 license and attribution notices ([#33](https://github.com/youpi0214/local-llm-lab/issues/33)) ([3970a99](https://github.com/youpi0214/local-llm-lab/commit/3970a99f0b5141f38bca1af0c14b921ef9b91dc4))
+
 ## [1.0.0](https://github.com/youpi0214/local-llm-lab/compare/v0.13.0...v1.0.0) (2026-12-22)
 
 
