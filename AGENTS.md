@@ -93,6 +93,15 @@ For a new study, run `python3 orchestrator/campaign.py prepare` before research 
 4. Start the durable worker. Preserve verified results when taking over another session. Use bounded retries for infrastructure failures. Keep failed quality checks as evidence. Never substitute historical results for new measurements.
 5. Report every tested configuration, missing case and uncertainty. Distinguish cold model loading from uncached input and cached follow-ups. Return the deployment decision to the owner.
 
+## Checkpoint workflow and tangent recovery
+
+For a long task that may be interrupted, paused or handed off, keep one private checkpoint store with the `lab.workflow` commands and follow the [workflow guide](docs/workflow.md).
+
+1. Before leaving the recorded work, record the current state, then run the `pause` command with `--expect` and a short `--reason`. The pause is durable and refuses new checkpoints until an explicit resume.
+2. When returning, run `python3 -B -m lab.workflow status`, then resume with the `resume` command and a recovery report restating freshly reverified hardware facts and requirements. Resume rechecks approved file fingerprints read-only; it never runs discovery or takes actions.
+3. If resume is rejected, the paused plan and completed steps are stale. Record a corrected baseline with the `replace` command after fresh owner approval, then resume again. Never carry approval across a pause or a handoff.
+4. The `cancel` command is terminal: a cancelled store stays readable and refuses every later write. Start a new store for new work.
+
 ## Code and privacy
 
 For client setup follow [the platform guide](docs/platforms.md). Keep raw doctor output private. Review the coarse export locally and ask before sharing it. Distinguish fixture responses from live inference and headless ACP from GUI tests.

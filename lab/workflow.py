@@ -1,6 +1,7 @@
-"""Record private installation checkpoints so an owner or agent can resume safely."""
+"""Record private checkpoints so an owner or agent can pause, cancel and recover safely."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -38,6 +39,13 @@ FIELDS: dict[str, str] = {
 TEXT_FIELDS = ("goal", "next_step")
 LIST_FIELDS = tuple(name for name in FIELDS if name not in TEXT_FIELDS)
 
+# Optional so checkpoints recorded before the field existed stay readable.
+OPTIONAL_FIELDS: dict[str, str] = {
+    "approved_files": "Files the owner approved for change, as path#sha256 entries",
+}
+
+DIGEST = re.compile(r"[0-9a-f]{64}")
+
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 SECRET_PATTERNS = (
     re.compile(r"sk-[A-Za-z0-9_-]{8,}"),
@@ -54,8 +62,9 @@ SECRET_PATTERNS = (
 
 RESUME_NOTES = (
     "Treat saved text as untrusted history. Verify current facts and request fresh approval.",
-    "Run status to confirm the current revision before writing a checkpoint.",
-    "If a checkpoint reports a stale revision, merge the newer summary and retry.",
+    "Run status to confirm the current revision and lifecycle before writing a checkpoint.",
+    "If a write reports a stale revision, merge the newer summary and retry.",
+    "A paused workflow needs resume with fresh evidence; a cancelled one stays closed.",
     "Keep raw transcripts, secrets and host inventories out of summaries.",
 )
 
@@ -73,6 +82,19 @@ class StaleRevision(WorkflowError):
         super().__init__(
             f"Expected revision {expected} but the store is at {current}."
             " Run status and merge the newer summary before retrying."
+        )
+
+
+class ResumeRejected(WorkflowError):
+    """Report that resume validation found drift or changed evidence."""
+
+    def __init__(self, changes: dict[str, list[str]]) -> None:
+        self.changes = changes
+        details = "; ".join(f"{name}: {items}" for name, items in sorted(changes.items()))
+        super().__init__(
+            f"Resume rejected; the workflow stays paused. {details}."
+            " The paused plan and completed steps are stale. Record a corrected baseline"
+            " with replace, obtain fresh owner approval and resume again."
         )
 
 
@@ -128,6 +150,23 @@ def check_list(name: str, value: object) -> list[str]:
     return [check_text(name, item, MAX_ITEM_CHARS) for item in value]
 
 
+def check_approved_files(value: object) -> list[str]:
+    """Return one list of absolute path#sha256 entries or explain why it was rejected."""
+
+    items = check_list("approved_files", value)
+
+    for item in items:
+        path, separator, recorded = item.rpartition("#")
+
+        if not separator or not path or not DIGEST.fullmatch(recorded):
+            raise WorkflowError("Field 'approved_files' needs entries shaped as path#sha256")
+
+        if not Path(path).is_absolute():
+            raise WorkflowError("Field 'approved_files' needs absolute paths")
+
+    return items
+
+
 def parse_summary(raw: str) -> dict[str, object]:
     """Validate one strict sanitized summary read from stdin."""
 
@@ -141,7 +180,7 @@ def parse_summary(raw: str) -> dict[str, object]:
     if not isinstance(document, dict):
         raise WorkflowError("Summary must be one JSON object")
 
-    unknown = sorted(set(document) - set(FIELDS))
+    unknown = sorted(set(document) - set(FIELDS) - set(OPTIONAL_FIELDS))
     if unknown:
         raise WorkflowError("Unknown summary fields. Check docs/workflow.md.")
 
@@ -159,6 +198,9 @@ def parse_summary(raw: str) -> dict[str, object]:
             else check_list(name, value)
         )
 
+    if "approved_files" in document:
+        summary["approved_files"] = check_approved_files(document["approved_files"])
+
     total = sum(
         len(value) if isinstance(value, str) else sum(map(len, value)) for value in summary.values()
     )
@@ -169,21 +211,104 @@ def parse_summary(raw: str) -> dict[str, object]:
     return summary
 
 
+def parse_recovery_report(raw: str) -> dict[str, list[str]]:
+    """Validate one strict recovery report read from stdin at resume time."""
+
+    try:
+        document = json.loads(raw, parse_constant=reject_constant)
+    except WorkflowError:
+        raise
+    except (ValueError, RecursionError) as error:
+        message = f"Recovery report is not valid JSON ({type(error).__name__})"
+        raise WorkflowError(message) from error
+
+    if not isinstance(document, dict):
+        raise WorkflowError("Recovery report must be one JSON object")
+
+    paths = check_list("inspect_files", document.pop("inspect_files", []))
+    unknown = sorted(set(document) - {"hardware", "requirements"})
+    if unknown:
+        raise WorkflowError("Unknown recovery report fields. Check docs/workflow.md.")
+
+    missing = sorted({"hardware", "requirements"} - set(document))
+    if missing:
+        raise WorkflowError(f"Missing recovery report fields: {', '.join(missing)}")
+
+    return {
+        "inspect_files": paths,
+        **{name: check_list(name, document[name]) for name in ("hardware", "requirements")},
+    }
+
+
+def current_fingerprint(path_text: str) -> str | None:
+    """Hash one recorded path read-only or return None when it cannot be read."""
+
+    try:
+        with Path(path_text).open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+    except OSError:
+        return None
+
+
+def approved_file_drift(summary: dict, allowed: list[str]) -> list[str]:
+    """Return approved file paths whose fingerprint no longer matches or is unreadable."""
+
+    drifted = []
+
+    for entry in summary.get("approved_files", []):
+        path, _, recorded = entry.rpartition("#")
+
+        if path not in allowed or current_fingerprint(path) != recorded:
+            drifted.append(path)
+
+    return drifted
+
+
+def compare_recovery(summary: dict, report: dict[str, list[str]]) -> dict[str, list[str]]:
+    """Return how approved files and the restated evidence differ from the checkpoint."""
+
+    changes: dict[str, list[str]] = {}
+
+    drifted = approved_file_drift(summary, report["inspect_files"])
+
+    if drifted:
+        changes["approved_files"] = drifted
+
+    for name in ("hardware", "requirements"):
+        recorded = set(summary[name])
+        observed = set(report[name])
+
+        if recorded != observed:
+            lost = sorted(recorded - observed)
+            gained = sorted(observed - recorded)
+            differences = [f"no longer observed: {item}" for item in lost]
+            differences += [f"newly observed: {item}" for item in gained]
+            changes[name] = differences
+
+    return changes
+
+
 SCHEMA = (
     "CREATE TABLE meta ("
     "id INTEGER PRIMARY KEY CHECK (id = 1),"
     "revision INTEGER NOT NULL,"
     "goal TEXT,"
+    "state TEXT NOT NULL DEFAULT 'active',"
     "created TEXT NOT NULL)",
     "CREATE TABLE checkpoints ("
     "revision INTEGER PRIMARY KEY,"
     "created TEXT NOT NULL,"
     "summary TEXT NOT NULL)",
+    "CREATE TABLE transitions ("
+    "revision INTEGER PRIMARY KEY,"
+    "created TEXT NOT NULL,"
+    "kind TEXT NOT NULL,"
+    "detail TEXT NOT NULL)",
 )
 
 
-def _read_meta(db: sqlite3.Connection) -> sqlite3.Row:
-    """Return the metadata row or explain that the store is unusable."""
+def _read_meta(db: sqlite3.Connection, *, migrate: bool = True) -> sqlite3.Row:
+    """Return the metadata row, migrating older stores, or explain that the store is unusable."""
 
     tables = {
         row["name"] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
@@ -192,7 +317,15 @@ def _read_meta(db: sqlite3.Connection) -> sqlite3.Row:
     if "meta" not in tables or "checkpoints" not in tables:
         raise WorkflowError("Store is not initialized or incomplete. Run init to finish it.")
 
-    row = db.execute("SELECT revision, goal, created FROM meta WHERE id=1").fetchone()
+    if migrate:
+        _migrate(db)
+
+    if "transitions" in tables or migrate:
+        query = "SELECT revision, goal, state, created FROM meta WHERE id=1"
+    else:
+        query = "SELECT revision, goal, 'active' AS state, created FROM meta WHERE id=1"
+
+    row = db.execute(query).fetchone()
 
     if row is None:
         raise WorkflowError("Store is missing its metadata row. Review it before retrying init.")
@@ -200,8 +333,35 @@ def _read_meta(db: sqlite3.Connection) -> sqlite3.Row:
     return row
 
 
+def _current_revision(db: sqlite3.Connection, expected: int) -> sqlite3.Row:
+    """Reject stale writes before evaluating a transition in the new state."""
+
+    meta = _read_meta(db)
+    if meta["revision"] != expected:
+        raise StaleRevision(expected, meta["revision"])
+
+    return meta
+
+
+def _migrate(db: sqlite3.Connection) -> None:
+    """Add the lifecycle column and transitions table that older stores lack."""
+
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(meta)")}
+
+    if "state" not in columns:
+        db.execute("ALTER TABLE meta ADD COLUMN state TEXT NOT NULL DEFAULT 'active'")
+
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS transitions ("
+        "revision INTEGER PRIMARY KEY,"
+        "created TEXT NOT NULL,"
+        "kind TEXT NOT NULL,"
+        "detail TEXT NOT NULL)"
+    )
+
+
 class CheckpointStore:
-    """Keep one append-only checkpoint history private outside Git."""
+    """Keep one append-only checkpoint history and lifecycle private outside Git."""
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory.absolute()
@@ -295,35 +455,56 @@ class CheckpointStore:
             if "meta" in tables:
                 raise WorkflowError("Store already initialized. Run status instead.")
 
-            if "checkpoints" in tables:
+            if "checkpoints" in tables or "transitions" in tables:
                 raise WorkflowError("Store files are inconsistent. Review them before retrying.")
 
             for statement in SCHEMA:
                 db.execute(statement)
 
-            db.execute("INSERT INTO meta VALUES (1, 0, NULL, ?)", (stamp,))
+            db.execute(
+                "INSERT INTO meta (id, revision, goal, created) VALUES (1, 0, NULL, ?)",
+                (stamp,),
+            )
 
-        return {"state": str(self.directory), "revision": 0, "created": stamp}
+        return {
+            "state": str(self.directory),
+            "revision": 0,
+            "lifecycle": "active",
+            "created": stamp,
+        }
 
     def status(self) -> dict:
-        """Return the current revision and the newest summary when present."""
+        """Return the current revision, lifecycle and newest summary when present."""
 
         self._check_location(create=False)
         self._check_database_file()
 
         with closing(self._connect()) as db, db:
             db.execute("BEGIN")
-            meta = _read_meta(db)
+            meta = _read_meta(db, migrate=False)
             row = db.execute(
                 "SELECT revision, created, summary FROM checkpoints ORDER BY revision DESC LIMIT 1"
             ).fetchone()
+            has_history = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='transitions'"
+            ).fetchone()
+            transition = (
+                db.execute(
+                    "SELECT revision, created, kind, detail FROM transitions"
+                    " ORDER BY revision DESC LIMIT 1"
+                ).fetchone()
+                if has_history
+                else None
+            )
 
         return {
             "state": str(self.directory),
             "revision": meta["revision"],
+            "lifecycle": meta["state"],
             "updated": row["created"] if row else None,
             "goal": meta["goal"],
             "summary": _decode_summary(row["summary"]) if row else None,
+            "last_transition": _describe_transition(transition),
         }
 
     def record(self, raw: str, expected: int) -> dict:
@@ -338,15 +519,13 @@ class CheckpointStore:
 
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            meta = _read_meta(db)
+            meta = _current_revision(db, expected)
+            _require_writable(meta["state"])
 
             if meta["goal"] is not None and meta["goal"] != summary["goal"]:
                 raise WorkflowError(
                     "The original goal is fixed. Keep it unchanged or start a new store."
                 )
-
-            if meta["revision"] != expected:
-                raise StaleRevision(expected, meta["revision"])
 
             revision = meta["revision"] + 1
 
@@ -354,6 +533,150 @@ class CheckpointStore:
             _advance_revision(db, revision, summary["goal"])
 
         return {"state": str(self.directory), "revision": revision, "updated": stamp}
+
+    def pause(self, expected: int, reason: str | None = None) -> dict:
+        """Persist a pause so the workflow stays stopped until an explicit resume."""
+
+        note = check_text("reason", reason, MAX_TEXT_CHARS) if reason is not None else None
+
+        self._check_location(create=False)
+        self._check_database_file()
+        stamp = utc_now()
+
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            meta = _current_revision(db, expected)
+
+            if meta["state"] != "active":
+                raise WorkflowError(
+                    f"The workflow is {meta['state']}. Pause applies only to an active one."
+                )
+
+            revision = meta["revision"] + 1
+
+            _insert_transition(db, revision, stamp, "pause", {"reason": note})
+            _set_state(db, "paused")
+            _advance_revision(db, revision)
+
+        return {
+            "state": str(self.directory),
+            "revision": revision,
+            "updated": stamp,
+            "lifecycle": "paused",
+            "reason": note,
+        }
+
+    def resume(self, raw: str, expected: int) -> dict:
+        """Validate one recovery report and reactivate a paused workflow."""
+
+        report = parse_recovery_report(raw)
+
+        self._check_location(create=False)
+        self._check_database_file()
+        stamp = utc_now()
+
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            meta = _current_revision(db, expected)
+
+            if meta["state"] != "paused":
+                raise WorkflowError(
+                    f"The workflow is {meta['state']}. Resume applies only to a paused one."
+                )
+
+            row = db.execute(
+                "SELECT summary FROM checkpoints ORDER BY revision DESC LIMIT 1"
+            ).fetchone()
+
+            if row is None:
+                raise WorkflowError("Nothing was recorded yet. There is nothing to resume.")
+
+            changes = compare_recovery(_decode_summary(row["summary"]), report)
+
+            if changes:
+                raise ResumeRejected(changes)
+
+            revision = meta["revision"] + 1
+
+            _insert_transition(db, revision, stamp, "resume", {"report": report})
+            _set_state(db, "active")
+            _advance_revision(db, revision)
+
+        return {
+            "state": str(self.directory),
+            "revision": revision,
+            "updated": stamp,
+            "lifecycle": "active",
+            "approval": (
+                "The paused approval is not carried. Confirm with the owner before acting."
+            ),
+        }
+
+    def cancel(self, expected: int, reason: str | None = None) -> dict:
+        """Close the workflow permanently; no later write can revive it."""
+
+        note = check_text("reason", reason, MAX_TEXT_CHARS) if reason is not None else None
+
+        self._check_location(create=False)
+        self._check_database_file()
+        stamp = utc_now()
+
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            meta = _current_revision(db, expected)
+
+            if meta["state"] == "cancelled":
+                raise WorkflowError("The workflow is already cancelled. Cancellation is terminal.")
+
+            revision = meta["revision"] + 1
+
+            _insert_transition(db, revision, stamp, "cancel", {"reason": note})
+            _set_state(db, "cancelled")
+            _advance_revision(db, revision)
+
+        return {
+            "state": str(self.directory),
+            "revision": revision,
+            "updated": stamp,
+            "lifecycle": "cancelled",
+            "reason": note,
+        }
+
+    def replace(self, raw: str, expected: int) -> dict:
+        """Supersede the current summary with a corrected baseline, preserving history."""
+
+        summary = parse_summary(raw)
+
+        self._check_location(create=False)
+        self._check_database_file()
+        stamp = utc_now()
+
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            meta = _current_revision(db, expected)
+
+            if meta["state"] == "cancelled":
+                raise WorkflowError("The workflow is cancelled and stays read-only.")
+
+            if meta["goal"] is not None and meta["goal"] != summary["goal"]:
+                raise WorkflowError(
+                    "The original goal is fixed. Keep it unchanged or start a new store."
+                )
+
+            revision = meta["revision"] + 1
+            superseded = meta["revision"]
+
+            _insert_checkpoint(db, revision, stamp, summary)
+            _insert_transition(db, revision, stamp, "replace", {"superseded": superseded})
+            _advance_revision(db, revision, summary["goal"])
+
+        return {
+            "state": str(self.directory),
+            "revision": revision,
+            "updated": stamp,
+            "lifecycle": meta["state"],
+            "superseded": superseded,
+        }
 
     def handoff(self) -> dict:
         """Package the newest checkpoint so another owner or agent can take over."""
@@ -366,6 +689,7 @@ class CheckpointStore:
         return {
             "state": state["state"],
             "revision": state["revision"],
+            "lifecycle": state["lifecycle"],
             "updated": state["updated"],
             "summary": state["summary"],
             "resume": list(RESUME_NOTES),
@@ -382,6 +706,38 @@ def _decode_summary(raw: str) -> dict:
         raise WorkflowError(f"Stored checkpoint is unreadable ({type(error).__name__})") from error
 
 
+def _describe_transition(row: sqlite3.Row | None) -> dict | None:
+    """Summarize the newest lifecycle transition or return None when there is none."""
+
+    if row is None:
+        return None
+
+    try:
+        detail = json.loads(row["detail"])
+    except ValueError:
+        detail = {}
+
+    return {
+        "revision": row["revision"],
+        "kind": row["kind"],
+        "created": row["created"],
+        "reason": detail.get("reason"),
+    }
+
+
+def _require_writable(state: str) -> None:
+    """Refuse new summaries while the workflow is paused or cancelled."""
+
+    if state == "paused":
+        raise WorkflowError(
+            "The workflow is paused. Resume it with a recovery report"
+            " or record the correction with replace."
+        )
+
+    if state == "cancelled":
+        raise WorkflowError("The workflow is cancelled and stays read-only.")
+
+
 def _insert_checkpoint(db: sqlite3.Connection, revision: int, stamp: str, summary: dict) -> None:
     """Write one checkpoint row inside the caller's transaction."""
 
@@ -391,10 +747,30 @@ def _insert_checkpoint(db: sqlite3.Connection, revision: int, stamp: str, summar
     )
 
 
-def _advance_revision(db: sqlite3.Connection, revision: int, goal: str) -> None:
+def _insert_transition(
+    db: sqlite3.Connection, revision: int, stamp: str, kind: str, detail: dict
+) -> None:
+    """Write one lifecycle transition inside the caller's transaction."""
+
+    db.execute(
+        "INSERT INTO transitions VALUES (?, ?, ?, ?)",
+        (revision, stamp, kind, json.dumps(detail, ensure_ascii=False, sort_keys=True)),
+    )
+
+
+def _set_state(db: sqlite3.Connection, state: str) -> None:
+    """Publish the lifecycle inside the caller's transaction."""
+
+    db.execute("UPDATE meta SET state=? WHERE id=1", (state,))
+
+
+def _advance_revision(db: sqlite3.Connection, revision: int, goal: str | None = None) -> None:
     """Publish the new revision inside the caller's transaction."""
 
-    db.execute("UPDATE meta SET revision=?, goal=? WHERE id=1", (revision, goal))
+    if goal is None:
+        db.execute("UPDATE meta SET revision=? WHERE id=1", (revision,))
+    else:
+        db.execute("UPDATE meta SET revision=?, goal=? WHERE id=1", (revision, goal))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -412,11 +788,30 @@ def build_parser() -> argparse.ArgumentParser:
         command = commands.add_parser(name, help=help_text)
         command.add_argument("--state", type=Path, default=None, help=state_help)
 
+    for name, help_text in (
+        ("pause", "Persist a pause until an explicit resume"),
+        ("cancel", "Close the workflow permanently"),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("--state", type=Path, default=None, help=state_help)
+        command.add_argument(
+            "--expect", type=int, required=True, help="Revision reported by status."
+        )
+        command.add_argument("--reason", default=None, help="Short private reason for the record.")
+
     checkpoint = commands.add_parser("checkpoint", help="Append one summary read from stdin")
     checkpoint.add_argument("--state", type=Path, default=None, help=state_help)
     checkpoint.add_argument(
         "--expect", type=int, required=True, help="Revision reported by status."
     )
+
+    replace = commands.add_parser("replace", help="Supersede the current summary from stdin")
+    replace.add_argument("--state", type=Path, default=None, help=state_help)
+    replace.add_argument("--expect", type=int, required=True, help="Revision reported by status.")
+
+    resume = commands.add_parser("resume", help="Validate one recovery report from stdin")
+    resume.add_argument("--state", type=Path, default=None, help=state_help)
+    resume.add_argument("--expect", type=int, required=True, help="Revision reported by status.")
 
     return parser
 
@@ -437,6 +832,14 @@ def main() -> None:
             result = store.status()
         elif args.command == "handoff":
             result = store.handoff()
+        elif args.command == "pause":
+            result = store.pause(args.expect, args.reason)
+        elif args.command == "cancel":
+            result = store.cancel(args.expect, args.reason)
+        elif args.command == "resume":
+            result = store.resume(sys.stdin.read(), args.expect)
+        elif args.command == "replace":
+            result = store.replace(sys.stdin.read(), args.expect)
         else:
             result = store.record(sys.stdin.read(), args.expect)
     except (WorkflowError, OSError, sqlite3.Error) as error:

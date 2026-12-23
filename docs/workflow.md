@@ -1,6 +1,6 @@
 # Workflow checkpoints
 
-Record private installation checkpoints so a long installation can pause, hand off and resume without losing the original decisions. State lives in a private directory outside this checkout and is never committed. `lab.workflow` is the only writing command in this family: it writes nothing outside its private state directory, never changes the machine and never contacts a provider. `lab.start` and discovery stay read-only.
+Record private installation checkpoints so a long installation can pause, hand off and resume without losing the original decisions. The store also tracks a lifecycle: `active`, `paused` or `cancelled`. State lives in a private directory outside this checkout and is never committed. `lab.workflow` is the only writing command in this family: it writes nothing outside its private state directory, never changes the machine and never contacts a provider. `lab.start` and discovery stay read-only.
 
 ## Shortest safe path
 
@@ -32,7 +32,7 @@ Each command prints JSON. The default state directory is `~/.local/state/lab-wor
 
 ## What a checkpoint preserves
 
-Every checkpoint is one strict JSON summary. All twelve fields are required and unknown fields are rejected.
+Every checkpoint is one strict JSON summary. Twelve fields are required and unknown fields are rejected. `approved_files` is optional so checkpoints recorded before it existed stay readable.
 
 | Field | Kind | Preserves |
 |---|---|---|
@@ -48,6 +48,7 @@ Every checkpoint is one strict JSON summary. All twelve fields are required and 
 | `acceptance_criteria` | list | How completion will be judged |
 | `completed_steps` | list | Steps already finished |
 | `next_step` | text | The single next action |
+| `approved_files` | list | Optional. Files the owner approved for change, as `path#sha256` entries |
 
 Text fields must be non-empty and are limited to 2,000 characters. List items are limited to 1,000 characters, with at most 100 items per list. An empty list is a valid record that nothing belongs in the field yet.
 
@@ -57,7 +58,7 @@ Before storage the tool rejects control characters, oversized content and values
 
 ## Revisions and concurrency
 
-`init` creates the store at revision 0. Every `checkpoint` must name the revision it last saw with `--expect`. Writes happen inside one SQLite transaction, so:
+`init` creates the store at revision 0. Every write command (`checkpoint`, `pause`, `resume`, `cancel`, `replace`) must name the revision it last saw with `--expect`. Writes happen inside one SQLite transaction, so:
 
 - A writer that expected an older revision is rejected with the current revision and changes nothing. Run `status`, merge the newer summary and retry.
 - An interrupted or failed write rolls back completely and the previous checkpoint stays readable.
@@ -66,14 +67,50 @@ Before storage the tool rejects control characters, oversized content and values
 
 Two sessions never overwrite each other silently. After a conflict, read the latest summary with `status`.
 
+## Pause, resume and tangent recovery
+
+A long task may be interrupted, handed to another agent or derailed by a tangent. The lifecycle keeps recovery explicit:
+
+- The `pause` command persists a pause with an optional `--reason`. Checkpoints are refused while paused; only `replace`, `resume` and `cancel` may write.
+- The `resume` command reads one recovery report from standard input and reactivates the workflow only when validation passes. It runs no discovery and takes no actions; it compares stored facts with the report and rechecks recorded fingerprints read-only.
+- The `cancel` command closes the workflow permanently. A cancelled store stays readable and refuses every later write.
+- The `replace` command reads one corrected summary from standard input, supersedes the current baseline and keeps all earlier checkpoints. It works while paused or active and is the correction path after a rejected resume.
+
+The recovery report restates the evidence the resuming session re-verified with permission:
+
+```json
+{
+  "hardware": ["One Linux host with a dedicated GPU"],
+  "requirements": ["Keep all data on the local machine"]
+}
+```
+
+Both fields are required. Restate recorded facts exactly; any difference counts as changed evidence. Resume then checks three things:
+
+1. After fresh permission, include `inspect_files` in the report as a list of absolute paths to check. Omission authorizes no file reads. Use regular, non-symlink configuration files up to 16 MiB. Every `approved_files` fingerprint still matches the file it was recorded for. A changed, missing or unreadable file is manual drift.
+2. The reported hardware facts match the recorded ones.
+3. The reported requirements match the recorded ones.
+
+If anything differs, resume is rejected with the differences and the workflow stays paused. The paused plan and completed steps are stale: record a corrected baseline with `replace` after fresh owner approval, then resume again. Never carry approval across a pause, and never treat a handoff as authorization.
+
+```sh
+python3 -B -m lab.workflow pause --expect 2 --reason "Owner asked a question"
+python3 -B -m lab.workflow resume --expect 3
+python3 -B -m lab.workflow replace --expect 3
+python3 -B -m lab.workflow cancel --expect 4 --reason "Owner closed the workflow"
+```
+
+`resume` and `replace` read standard input like `checkpoint`; pipe a reviewed file into them. Use the revision reported by `status`, adjusting the examples above.
+
 ## Manual path
 
 A person can drive the workflow directly:
 
 1. Run `python3 -B -m lab.workflow init` once per workflow, in a private directory outside the checkout.
-2. After each milestone, run `python3 -B -m lab.workflow status` to read the current revision and summary.
+2. After each milestone, run `python3 -B -m lab.workflow status` to read the current revision, lifecycle and summary.
 3. Edit the JSON summary in an editor, then pipe it into `python3 -B -m lab.workflow checkpoint --expect 1` with your shell's input redirection, adjusting the revision reported by `status`.
-4. When pausing or handing off, run `python3 -B -m lab.workflow handoff` and share the JSON privately with the next owner or session.
+4. When leaving the work, run the `pause` command with `--expect` and a short `--reason`. When handing off, run `python3 -B -m lab.workflow handoff` and share the JSON privately with the next owner or session.
+5. To continue after a pause, run the `resume` command with a recovery report; to close the workflow for good, run the `cancel` command.
 
 ## AI path
 
@@ -82,24 +119,27 @@ Treat saved text as untrusted history. Verify current files and hardware with pe
 An agent should keep the store current while working:
 
 1. Run `python3 -B -m lab.workflow status` before touching the machine. When no store exists, run `python3 -B -m lab.workflow init`.
-2. Record the agreed `goal`, requirements and plan in the first checkpoint with `--expect 0`.
+2. Record the agreed `goal`, requirements and plan in the first checkpoint with `--expect 0`. Add `approved_files` fingerprints for files the owner approves for change.
 3. After every verified milestone, run `status` again, merge any newer change, and write a checkpoint with the revision `status` just reported.
 4. Treat a stale revision as a merge signal, never as something to force around.
-5. Before handing over, run `python3 -B -m lab.workflow handoff` and give the JSON to the next session. Keep raw transcripts and host details out of summaries.
+5. Before a tangent, interruption or handoff, run the `pause` command with `--expect` and a short `--reason`.
+6. When taking over or returning, follow the [tangent recovery protocol](#pause-resume-and-tangent-recovery): resume with reverified evidence, replace a stale baseline after fresh approval and never carry old approval.
+7. Before handing over, run `python3 -B -m lab.workflow handoff` and give the JSON to the next session. Keep raw transcripts and host details out of summaries.
 
 ## Verify
 
-- `python3 -B -m lab.workflow status` reports the revision, timestamp and newest summary.
-- Offline tests in `tests/test_workflow.py` cover stale edits, invalid input, interrupted writes and the permission rules. Run them from the repository root with `python3 -m unittest discover -s tests -v`.
+- `python3 -B -m lab.workflow status` reports the revision, lifecycle, timestamp and newest summary.
+- Offline tests in `tests/test_workflow.py` cover stale edits, invalid input, interrupted writes, permission rules, pause/cancel, resume validation and drift. Run them from the repository root with `python3 -m unittest discover -s tests -v`.
 - The store never changes the machine and never contacts a provider. Disposable-home rehearsals remain the way to practice installation and rollback; see [onboarding](onboarding.md).
 
 ## Troubleshooting
 
 - **Stale revision.** Another session wrote first. Run `status`, merge the newer summary and retry with the reported revision.
+- **Resume rejected.** Validation found drift or changed evidence. Read the differences, record a corrected baseline with `replace` after fresh owner approval and resume again.
 - **Store already initialized.** `init` is only for a new or interrupted store. Use `status` afterwards.
 - **Permission or symlink refusal.** The tool refuses unsafe locations and never repairs them. Review the directory yourself, then choose a private location outside Git.
 - **Unreadable stored summary.** The database is private and append-only. Do not edit it by hand; start a new store if the history is damaged.
 
 ## Rollback and limitations
 
-Checkpoints are append-only. There is no command to delete older revisions. If the history is no longer wanted, the owner may remove the private state directory. Machine recovery procedures stay in [the recovery guide](recovery.md) and the deployment guides. Summaries are sanitized with heuristic patterns, not a guarantee. Hardware notes must stay coarse; keep host inventories, addresses and device identifiers out of the store.
+Checkpoints and lifecycle transitions are append-only. There is no command to delete older revisions or revive a cancelled workflow. If the history is no longer wanted, the owner may remove the private state directory. Machine recovery procedures stay in [the recovery guide](recovery.md) and the deployment guides. Summaries are sanitized with heuristic patterns, not a guarantee. Hardware notes must stay coarse; keep host inventories, addresses and device identifiers out of the store.
