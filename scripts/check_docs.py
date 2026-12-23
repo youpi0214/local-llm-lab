@@ -25,6 +25,7 @@ from lab import (
     start,
     tooling,
     update,
+    workflow,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +42,7 @@ COMMANDS = {
     "lab.server": server,
     "lab.runtime": runtime,
     "lab.evaluate": evaluate,
+    "lab.workflow": workflow,
 }
 
 FENCE = re.compile(r"^ {0,3}(?P<marker>`{3,}|~{3,})(?P<info>.*)$")
