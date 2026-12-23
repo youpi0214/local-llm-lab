@@ -25,6 +25,10 @@ flags, then run again.
 - `--compatibility PATH` adds an optional [engine compatibility
   catalog](#compatibility-catalog-schema) for this host. It never changes the
   profile catalog.
+- `--device-index N` picks which device the compatibility catalog screens;
+  the default is `0`, GPU 0. It requires `--compatibility`, rejects indexes
+  beyond the recorded devices and never sums memory across devices. See
+  [screening rules](#screening-rules).
 - `--role` picks the workload. Choices are `coding`, `chat` and `agent`.
   The default is `coding`.
 - `--priority` picks the ranking goal. Choices are `balanced` (default),
@@ -106,7 +110,7 @@ total reserved token count is `(context + 4096) * concurrency`.
 The estimated footprint is `base_mib` plus the session tokens times `kv_kib`,
 rounded up to whole MiB. The result is reported as `footprint_mib`.
 
-For the `cuda` and `vulkan` backends, weights and KV cache must fit on GPU 0.
+For the `cuda` and `vulkan` backends, weights and KV cache must fit on the selected GPU (default GPU 0).
 The required VRAM is the larger of the declared `vram_mib` and the footprint.
 System RAM then needs 8192 MiB or the declared amount, whichever is larger.
 
@@ -126,7 +130,7 @@ tokens it requires new measurements. Its kv_kib is zero because the
 measurements already include cache. A separate peak_source and peak_input
 are required for hybrid profiles.
 
-Ranking uses GPU 0. See `other_devices` for the separate screens of additional GPUs. Memory is never added across GPUs. Capacity rules
+Ranking uses the selected device (default GPU 0). See `other_devices` for the separate screens of additional GPUs. Memory is never added across GPUs. Capacity rules
 are inclusive minimums, and free memory under load can be lower than the
 totals. The report always says the capacity is an estimate.
 
@@ -202,7 +206,8 @@ field may be `null`, which stays unknown.
       "vram_mib": 24576,
       "driver": "580.65",
       "backend": "cuda",
-      "backend_version": "13.0"
+      "backend_version": "13.0",
+      "unified_memory": false
     }
   ]
 }
@@ -214,6 +219,9 @@ field may be `null`, which stays unknown.
   (`vram_mib` on that one card), the driver version and the backend name and
   version, for example `cuda` or `rocm`. Multiple devices are allowed, up to
   16.
+- `unified_memory` is true when the device shares one memory pool with system
+  RAM, such as an APU or Apple Silicon; null keeps it unknown. Only the manual
+  inventory can confirm it. Shared memory is never counted as extra VRAM.
 - The report never prints device values. Keep the file private and outside
   Git.
 
@@ -240,10 +248,11 @@ Constraint keys and how screening reads them:
 |---|---|---|
 | `os`, `arch` | host | membership, case-insensitive |
 | `avx2` | host | must be true |
-| `gpu_vendor`, `gpu_architecture`, `gpu_family`, `compute_cap` | GPU 0 | membership, case-insensitive |
-| `vram_mib`, `ram_mib`, `free_disk_mib` | GPU 0 / host | inclusive minimum |
-| `driver_min`, `backend_min` | GPU 0 | dotted version minimum |
-| `backend` | GPU 0 | exact match, case-insensitive |
+| `gpu_vendor`, `gpu_architecture`, `gpu_family`, `compute_cap` | selected device | membership, case-insensitive |
+| `vram_mib`, `ram_mib`, `free_disk_mib` | selected device / host | inclusive minimum |
+| `driver_min`, `backend_min` | selected device | dotted version minimum |
+| `backend` | selected device | exact match, case-insensitive |
+| `unified_memory` | selected device | exact boolean match when declared |
 
 Version fields (`driver`, `backend_version`, `driver_min`, `backend_min`)
 must be plain dotted numbers such as `580` or `13.0`. An unparseable version
@@ -251,8 +260,18 @@ conflicts rather than passing.
 
 ### Screening rules
 
-- Ranking uses GPU 0 only. Memory is never summed across devices, and
-  a verdict never falls through to a later device.
+- `--device-index N` selects the device that supplies every device
+  constraint; the default is GPU 0. An index beyond the recorded devices is
+  an error, never a silent fallback. Memory is never summed across devices,
+  and a verdict never falls through to a later device. `other_devices` keeps
+  the separate screens of the remaining GPUs.
+- Device-specific builds never become compatible without matching device
+  evidence, so a CPU-only host cannot claim a GPU build. CPU builds are
+  judged on host fields alone and claim no GPU evidence; a GPU build never
+  inherits a CPU verdict or the other way around.
+- On a unified-memory device, `vram_mib` describes the shared pool with
+  system RAM. It is never added to RAM, and discovery leaves the pool
+  unconfirmed unless the manual inventory states it.
 - A missing evidence value keeps the verdict `unknown`. An entry is
   `compatible` only when every declared constraint has matching evidence.
   Never claim compatibility on missing evidence.
@@ -268,18 +287,27 @@ conflicts rather than passing.
 - `upstream_claim` verdicts repeat what the source says. They are not tested
   builds; review the exact revision before any deployment decision.
 
-Use the exact engine name `basalt-ada` or `caldera` in local profiles.
-A generic Basalt build cannot inherit either fork's support. On NVIDIA the
-live probe caps VRAM at currently free memory. For manual inventories use
-available memory after reserves. Confirm usable memory separately on AMD.
-A management utility alone cannot verify runtime libraries or kernel support.
+Use the exact engine name of the build in local profiles, such as
+`basalt` (Blackwell), `basalt-ada`, `basalt-ampere`, `caldera`, `llama.cpp`, `mlx-lm` or
+`ik-llama-cpp`. A generic Basalt build cannot inherit a fork's support. On
+NVIDIA the live probe caps VRAM at currently free memory. For manual
+inventories use available memory after reserves. Confirm usable memory
+separately on AMD. A management utility alone cannot verify runtime libraries
+or kernel support.
 
-The bundled entries record two reviewed upstream claims from 2026-12-23:
+The bundled entries record eight reviewed upstream claims from 2026-12-23:
 Basalt-Ada `v0.10.0-ada.2` for NVIDIA Ada sm_89 (RTX 40 class, Linux x86-64
-with AVX2 or Windows, driver R580+ with CUDA 13 and cuBLAS) and the caldera
-AMD HIP/ROCm fork for RDNA4 gfx1200/gfx1201 (including RX 9060 XT and
-RX 9070 XT, Linux and Windows, STQ Qwen4-35B-A3B). Both are upstream claims;
-neither exact build was tested here.
+with AVX2 or Windows, driver R580+ with CUDA 13 and cuBLAS); Basalt-Ampere
+`eb183e8` for NVIDIA Ampere sm_86 (RTX 30 class, Linux and Windows, CUDA);
+the caldera AMD HIP/ROCm fork `52bef0b` for RDNA2 (RX 6000), RDNA3 (RX 7000),
+RDNA3.5 (Ryzen AI Max 395 8060S, gfx1151), RDNA4 (RX 9000) and the Radeon
+780M, with open issues for gfx1150 and a community Ryzen AI MAX+395
+comparison; the llama.cpp CUDA fallback for Turing sm_75 (RTX 20 class,
+`962e7fd`); the llama.cpp SYCL backend for Intel Arc and the Vulkan backend
+for AMD GPUs at `962e7fd`; MLX LM `bd0c171` for Apple Silicon on unified
+memory; and ik_llama.cpp `a65eac8` for x86-64 CPUs with AVX2. All are
+upstream claims; none of the exact builds was tested here. See
+[engine evidence](engine-evidence.md) for the sources and open issues.
 
 For a synthetic walkthrough with no host access:
 

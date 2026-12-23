@@ -244,6 +244,11 @@ def compare(
         for backend in model["backends"]:
             key = model["id"] + "/" + backend
             requirements, footprint = capacity(model, backend, goals)
+            gpu = (host.get("gpus") or [{}])[0]
+            if gpu.get("unified_memory") and "vram_mib" in requirements:
+                # The OS and GPU compete for one pool even if a driver reports a large aperture.
+                requirements["ram_mib"] = requirements.get("ram_mib", 0) + requirements["vram_mib"]
+
             check = screen(host, dict(model, requirements=requirements, id=key))
             if goals.get("backend") and goals["backend"] != backend:
                 check["conflicts"].append("backend")
@@ -252,7 +257,10 @@ def compare(
                 check["conflicts"].append("engine")
 
             if engine_status is not None:
-                verdict = engine_status.get(model["engine"].casefold())
+                engine = model["engine"].casefold()
+                verdict = engine_status.get(
+                    f"{engine}/{backend.casefold()}", engine_status.get(engine)
+                )
 
                 if verdict == "incompatible":
                     check["conflicts"].append("compatibility")

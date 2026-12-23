@@ -47,11 +47,43 @@
       ]
     },
     {
+      "id": "basalt-ampere",
+      "engine": "basalt-ampere",
+      "label": "Basalt-Ampere for NVIDIA Ampere (sm_86)",
+      "source": "https://github.com/dunkman/Basalt-Ampere",
+      "revision": "eb183e836241821ba14a95e97541a901ffd456e0",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux",
+          "Windows"
+        ],
+        "gpu_vendor": "NVIDIA",
+        "gpu_architecture": [
+          "Ampere"
+        ],
+        "compute_cap": [
+          "8.6"
+        ],
+        "backend": "cuda"
+      },
+      "quantizations": [],
+      "formats": [],
+      "notes": [
+        "Upstream: NVIDIA Ampere sm_86, RTX 30 class.",
+        "Linux and Windows CUDA builds.",
+        "Open issues: #62 (MTP exits under concurrent use) and #34 (long decode). Read both before relying on those paths.",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
       "id": "caldera-rdna4",
       "engine": "caldera",
-      "label": "caldera, an AMD RDNA4 HIP/ROCm Basalt fork",
+      "label": "caldera, an AMD HIP/ROCm Basalt fork",
       "source": "https://github.com/yassinsolim/caldera",
-      "revision": "unpinned",
+      "revision": "52bef0b1751db3b2adfcc7ad9a484d63db241ffb",
       "verified": "2026-12-23",
       "maintenance": "unknown",
       "evidence": "upstream_claim",
@@ -64,10 +96,10 @@
         "gpu_architecture": [
           "RDNA 4"
         ],
-        "backend": "rocm",
         "gpu_family": [
           "RX 9000"
-        ]
+        ],
+        "backend": "rocm"
       },
       "quantizations": [
         "STQ"
@@ -76,10 +108,280 @@
         "STQ"
       ],
       "notes": [
-        "Upstream: RDNA4 gfx1200/gfx1201, including RX 9060 XT and RX 9070 XT.",
+        "Upstream: RDNA2 (RX 6000), RDNA3 (RX 7000), RDNA3.5 (Ryzen AI Max 395 8060S, gfx1151), RDNA4 (RX 9000, gfx1200/gfx1201) and the Radeon 780M iGPU.",
         "Linux and Windows; HIP/ROCm runtime required.",
         "Carries Qwen4-35B-A3B with STQ.",
-        "The revision is unpinned; the exact build was not tested here."
+        "Issue #10 tracks gfx1150; check it before trusting an unlisted variant.",
+        "The 780M and 8060S use unified memory shared with system RAM; that pool is not extra VRAM.",
+        "A community Ryzen AI MAX+395 comparison lives at https://github.com/mikkezavala/llm-bench across KV pairs and context depths; it is a lead, not a measured result here.",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
+      "id": "llama-cpp-turing-cuda",
+      "engine": "llama.cpp",
+      "label": "llama.cpp CUDA fallback for NVIDIA Turing (sm_75)",
+      "source": "https://github.com/ggml-org/llama.cpp",
+      "revision": "962e7fd9a5a23501c02f6e3f36b02622f70566a3",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "gpu_vendor": "NVIDIA",
+        "gpu_architecture": [
+          "Turing"
+        ],
+        "compute_cap": [
+          "7.5"
+        ],
+        "backend": "cuda"
+      },
+      "quantizations": [],
+      "formats": [],
+      "notes": [
+        "Upstream: CUDA fallback for NVIDIA Turing sm_75, RTX 20 class.",
+        "Issue #28144 tracks a Turing CUDA problem; read it before choosing this path."
+      ]
+    },
+    {
+      "id": "llama-cpp-sycl-arc",
+      "engine": "llama.cpp",
+      "label": "llama.cpp SYCL backend for Intel Arc",
+      "source": "https://github.com/ggml-org/llama.cpp",
+      "revision": "962e7fd9a5a23501c02f6e3f36b02622f70566a3",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "gpu_vendor": "Intel",
+        "gpu_architecture": [
+          "Arc"
+        ],
+        "backend": "sycl"
+      },
+      "quantizations": [],
+      "formats": [],
+      "notes": [
+        "Upstream: SYCL backend for Intel Arc GPUs.",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
+      "id": "llama-cpp-vulkan-amd",
+      "engine": "llama.cpp",
+      "label": "llama.cpp Vulkan backend for AMD GPUs",
+      "source": "https://github.com/ggml-org/llama.cpp",
+      "revision": "962e7fd9a5a23501c02f6e3f36b02622f70566a3",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "gpu_vendor": "AMD",
+        "backend": "vulkan"
+      },
+      "quantizations": [],
+      "formats": [],
+      "notes": [
+        "Upstream: Vulkan backend for AMD GPUs.",
+        "Issue #35688 tracks RDNA2 graph replay problems; review it before relying on RDNA2 through Vulkan.",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
+      "id": "mlx-lm-apple-silicon",
+      "engine": "mlx-lm",
+      "label": "MLX LM for Apple Silicon",
+      "source": "https://github.com/ml-explore/mlx-lm",
+      "revision": "bd0c171d51c5791b9640688ae23b915cf3fdf4b5",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Darwin"
+        ],
+        "arch": [
+          "arm64",
+          "aarch64"
+        ]
+      },
+      "quantizations": [],
+      "formats": [],
+      "notes": [
+        "Upstream: Apple Silicon; CPU and GPU share one unified memory pool, so RAM and VRAM are never additive.",
+        "Issue #854 reports an out-of-memory failure; check headroom before long contexts.",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
+      "id": "ik-llama-cpp",
+      "engine": "ik-llama-cpp",
+      "label": "ik_llama.cpp CPU builds for x86-64 with AVX2",
+      "source": "https://github.com/ikawrakow/ik_llama.cpp",
+      "revision": "a65eac818097b5ce67045726c7c1c2fda6c354e9",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "arch": [
+          "x86_64",
+          "amd64"
+        ],
+        "avx2": true
+      },
+      "quantizations": [],
+      "formats": [],
+      "notes": [
+        "Upstream: CPU inference for x86-64 with AVX2; no GPU evidence is claimed here.",
+        "Open issues: #3284 (prompt log) and #3283 (parallel requests produce wrong logits).",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
+      "id": "basalt-blackwell",
+      "engine": "basalt",
+      "source": "https://github.com/jesdga95/basalt/tree/v0.10.0",
+      "revision": "v0.10.0",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux"
+        ],
+        "arch": [
+          "x86_64",
+          "amd64"
+        ],
+        "gpu_vendor": "NVIDIA",
+        "gpu_architecture": [
+          "Blackwell"
+        ],
+        "compute_cap": [
+          "12.0"
+        ],
+        "backend": "cuda"
+      },
+      "notes": [
+        "Reference Linux sm_120 target. Confirm exact model, driver, available memory and runtime before testing."
+      ]
+    },
+    {
+      "id": "caldera-rdna2",
+      "engine": "caldera",
+      "label": "Caldera RDNA 2",
+      "source": "https://github.com/yassinsolim/caldera",
+      "revision": "52bef0b1751db3b2adfcc7ad9a484d63db241ffb",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux",
+          "Windows"
+        ],
+        "gpu_vendor": "AMD",
+        "gpu_architecture": [
+          "RDNA 2"
+        ],
+        "gpu_family": [
+          "RX 6000"
+        ],
+        "backend": "rocm"
+      },
+      "quantizations": [
+        "STQ"
+      ],
+      "formats": [
+        "STQ"
+      ],
+      "notes": [
+        "Upstream: RDNA2 (RX 6000), RDNA3 (RX 7000), RDNA3.5 (Ryzen AI Max 395 8060S, gfx1151), RDNA4 (RX 9000, gfx1200/gfx1201) and the Radeon 780M iGPU.",
+        "Linux and Windows; HIP/ROCm runtime required.",
+        "Carries Qwen4-35B-A3B with STQ.",
+        "Issue #10 tracks gfx1150; check it before trusting an unlisted variant.",
+        "The 780M and 8060S use unified memory shared with system RAM; that pool is not extra VRAM.",
+        "A community Ryzen AI MAX+395 comparison lives at https://github.com/mikkezavala/llm-bench across KV pairs and context depths; it is a lead, not a measured result here.",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
+      "id": "caldera-rdna3",
+      "engine": "caldera",
+      "label": "Caldera RDNA 3",
+      "source": "https://github.com/yassinsolim/caldera",
+      "revision": "52bef0b1751db3b2adfcc7ad9a484d63db241ffb",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux",
+          "Windows"
+        ],
+        "gpu_vendor": "AMD",
+        "gpu_architecture": [
+          "RDNA 3"
+        ],
+        "gpu_family": [
+          "RX 7000",
+          "780M"
+        ],
+        "backend": "rocm"
+      },
+      "quantizations": [
+        "STQ"
+      ],
+      "formats": [
+        "STQ"
+      ],
+      "notes": [
+        "Upstream: RDNA2 (RX 6000), RDNA3 (RX 7000), RDNA3.5 (Ryzen AI Max 395 8060S, gfx1151), RDNA4 (RX 9000, gfx1200/gfx1201) and the Radeon 780M iGPU.",
+        "Linux and Windows; HIP/ROCm runtime required.",
+        "Carries Qwen4-35B-A3B with STQ.",
+        "Issue #10 tracks gfx1150; check it before trusting an unlisted variant.",
+        "The 780M and 8060S use unified memory shared with system RAM; that pool is not extra VRAM.",
+        "A community Ryzen AI MAX+395 comparison lives at https://github.com/mikkezavala/llm-bench across KV pairs and context depths; it is a lead, not a measured result here.",
+        "Upstream claims only; the exact build was not tested here."
+      ]
+    },
+    {
+      "id": "caldera-rdna35",
+      "engine": "caldera",
+      "label": "Caldera RDNA 3.5",
+      "source": "https://github.com/yassinsolim/caldera",
+      "revision": "52bef0b1751db3b2adfcc7ad9a484d63db241ffb",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux",
+          "Windows"
+        ],
+        "gpu_vendor": "AMD",
+        "gpu_architecture": [
+          "RDNA 3.5"
+        ],
+        "gpu_family": [
+          "8060S"
+        ],
+        "backend": "rocm"
+      },
+      "quantizations": [
+        "STQ"
+      ],
+      "formats": [
+        "STQ"
+      ],
+      "notes": [
+        "Upstream: RDNA2 (RX 6000), RDNA3 (RX 7000), RDNA3.5 (Ryzen AI Max 395 8060S, gfx1151), RDNA4 (RX 9000, gfx1200/gfx1201) and the Radeon 780M iGPU.",
+        "Linux and Windows; HIP/ROCm runtime required.",
+        "Carries Qwen4-35B-A3B with STQ.",
+        "Issue #10 tracks gfx1150; check it before trusting an unlisted variant.",
+        "The 780M and 8060S use unified memory shared with system RAM; that pool is not extra VRAM.",
+        "A community Ryzen AI MAX+395 comparison lives at https://github.com/mikkezavala/llm-bench across KV pairs and context depths; it is a lead, not a measured result here.",
+        "Upstream claims only; the exact build was not tested here."
       ]
     }
   ]

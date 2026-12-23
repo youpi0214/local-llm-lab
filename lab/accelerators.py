@@ -7,7 +7,10 @@ the manual inventory supply the evidence; this module only interprets it.
 
 Invariants:
 
-- Screening evaluates GPU 0 only. Memory is never summed across devices.
+- Screening evaluates one device at a time, selected by index (default GPU 0).
+  Memory is never summed across devices.
+- Device-specific builds never become compatible without matching device
+  evidence; CPU builds are judged on host fields only.
 - A missing evidence value is unknown, never a match and never a conflict.
 - An entry is ``compatible`` only when every declared constraint has evidence
   that matches. Unknown values keep the verdict unknown.
@@ -25,7 +28,7 @@ from pathlib import Path
 MAX_DEVICES = 16
 
 # Constraint keys and the snapshot attribute each one reads. Device keys are
-# read from GPU 0; the rest come from the host snapshot.
+# read from the selected device; the rest come from the host snapshot.
 DEVICE_FIELDS = {
     "gpu_vendor": "vendor",
     "gpu_architecture": "architecture",
@@ -35,6 +38,7 @@ DEVICE_FIELDS = {
     "driver_min": "driver",
     "backend": "backend",
     "backend_min": "backend_version",
+    "unified_memory": "unified_memory",
 }
 HOST_FIELDS = {
     "os": "os",
@@ -103,7 +107,7 @@ def _device(record: object) -> dict:
     if not isinstance(record, dict):
         raise ValueError("Expected device objects in gpus")
 
-    unknown = set(record) - (set(_DEVICE_LABELS) | {"vram_mib"})
+    unknown = set(record) - (set(_DEVICE_LABELS) | {"vram_mib", "unified_memory"})
 
     if unknown:
         raise ValueError("Unknown device fields: " + ", ".join(sorted(unknown)))
@@ -127,6 +131,13 @@ def _device(record: object) -> dict:
 
     if (value := record.get("vram_mib")) is not None:
         device["vram_mib"] = _capacity(value, "vram_mib")
+
+    unified = record.get("unified_memory")
+
+    if unified is not None and type(unified) is not bool:
+        raise ValueError("Expected true, false or null for unified_memory")
+
+    device["unified_memory"] = unified
 
     return device
 
@@ -210,9 +221,9 @@ def _constraint_value(key: str, value: object) -> object:
 
         return choices
 
-    if key == "avx2":
+    if key in ("avx2", "unified_memory"):
         if type(value) is not bool:
-            raise ValueError("Expected a boolean for avx2")
+            raise ValueError(f"Expected a boolean for {key}")
 
         return value
 
@@ -389,10 +400,10 @@ def _verdict(conflicts: list[str], unknown: list[str]) -> str:
 def screen_entry(entry: dict, host: dict) -> dict:
     """Judge one catalog entry against one host snapshot.
 
-    GPU 0 supplies every device constraint; host fields come from the
-    snapshot. Missing evidence stays unknown, capacity rules are inclusive
-    minimums and version rules compare dotted integers. The result never
-    contains device values, only constraint names.
+    The snapshot's first device supplies every device constraint; host
+    fields come from the snapshot. Missing evidence stays unknown, capacity
+    rules are inclusive minimums and version rules compare dotted integers.
+    The result never contains device values, only constraint names.
     """
 
     gpus = host.get("gpus") or []
@@ -438,23 +449,59 @@ def _specificity(entry: dict) -> int:
     return sum(1 for key in entry["constraints"] if key in SPECIALIZED_KEYS)
 
 
-def screen_host(host: dict, entries: list[dict]) -> dict:
-    """Screen every catalog entry against the host, specialized first.
+def select_device(host: dict, device_index: int) -> dict:
+    """Return a host snapshot holding only the device to screen against.
 
-    Results order by declared device specificity, then id. Nothing about PATH
-    detection, installation state or popularity influences the order. The
-    notes repeat the evidence limits so the report cannot read as a
-    compatibility guarantee.
+    A negative index or one beyond the recorded devices is an error, so an
+    explicit ``--device-index`` override can never silently fall back to GPU 0.
+    A host without devices keeps its snapshot; device evidence stays unknown.
     """
 
+    gpus = host.get("gpus") or []
+
+    if device_index < 0:
+        raise ValueError("The device index cannot be negative")
+
+    if not gpus:
+        if device_index:
+            raise ValueError("This host records no devices; no index selects one")
+
+        return host
+
+    if device_index >= len(gpus):
+        raise ValueError("The device index is beyond the recorded devices")
+
+    return {**host, "gpus": [gpus[device_index]]}
+
+
+def screen_host(host: dict, entries: list[dict], device_index: int = 0) -> dict:
+    """Screen every catalog entry against one device, specialized first.
+
+    The ``device_index`` selects which device supplies the device evidence,
+    default GPU 0. Results order by declared device specificity, then id.
+    Nothing about PATH detection, installation state or popularity influences
+    the order. The notes repeat the evidence limits so the report cannot read
+    as a compatibility guarantee.
+    """
+
+    selected = select_device(host, device_index)
+    gpus = host.get("gpus") or []
     ordered = sorted(entries, key=lambda entry: (-_specificity(entry), entry["id"]))
-    results = [screen_entry(entry, host) for entry in ordered]
+    results = [screen_entry(entry, selected) for entry in ordered]
 
     by_engine: dict[str, str] = {}
     rank = {"compatible": 2, "unknown": 1, "incompatible": 0}
 
-    for result in results:
+    by_backend: dict[str, dict[str, str]] = {}
+    for entry, result in zip(ordered, results, strict=True):
         engine = result["engine"].casefold()
+        backend = entry["constraints"].get("backend")
+        if backend:
+            builds = by_backend.setdefault(engine, {})
+            key = backend.casefold()
+            if key not in builds or rank[result["status"]] > rank[builds[key]]:
+                builds[key] = result["status"]
+
         current = by_engine.get(engine)
 
         if current is None or rank[result["status"]] > rank[current]:
@@ -463,15 +510,20 @@ def screen_host(host: dict, entries: list[dict]) -> dict:
     return {
         "entries": results,
         "by_engine": by_engine,
+        "by_backend": by_backend,
+        "selected_device_index": device_index,
         "other_devices": [
             {
                 "index": index,
                 "entries": [screen_entry(entry, {**host, "gpus": [gpu]}) for entry in ordered],
             }
-            for index, gpu in enumerate((host.get("gpus") or [])[1:], 1)
+            for index, gpu in enumerate(gpus)
+            if index != device_index
         ],
         "notes": [
-            "Ranking uses GPU 0 only; memory is never summed across devices.",
+            f"Ranking uses device {device_index} only; memory is never summed across devices.",
+            "A unified-memory device shares one pool with system RAM; its VRAM is not extra memory.",
+            "Device-specific builds stay unknown without matching device evidence.",
             "Upstream claims are not verified builds; review the exact revision first.",
             "Engines without an entry have no compatibility evidence on this host.",
             "Missing evidence keeps a verdict unknown; it is never a match.",
