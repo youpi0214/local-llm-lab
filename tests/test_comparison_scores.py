@@ -216,5 +216,179 @@ class LabComparisonTests(unittest.TestCase):
         self.assertEqual(summary["rows"][0]["observed_context"], 4000)
 
 
+class BaselineGateTests(unittest.TestCase):
+    """A designated baseline gates regressions and leaks, never the run shape."""
+
+    def test_faster_regressing_candidate_cannot_win_or_leak(self) -> None:
+        plan = comparison_plan(baseline="alpha")
+        samples = full_samples("alpha") + [
+            comparison_sample("beta", 0, 0, tokens_per_second=60.0),
+            comparison_sample("beta", 0, 1, tokens_per_second=60.0),
+            comparison_sample("beta", 1, 0, correct=False, tokens_per_second=60.0),
+            comparison_sample("beta", 1, 1, tokens_per_second=60.0),
+        ]
+        summary = summarize(plan, samples)
+
+        self.assertEqual(summary["leaders"], ["alpha"])
+        self.assertEqual(summary["uncertainty"]["gated"], ["beta"])
+        self.assertEqual(list(summary["evidence"]["results"]), ["alpha"])
+        self.assertEqual(set(selection_evidence(summary["evidence"], plan["goals"])), {"alpha"})
+
+        finding = next(item for item in summary["negative_findings"] if item["id"] == "beta")
+        self.assertTrue(finding["gated"])
+        self.assertEqual(finding["regressed_cases"], [1])
+
+        tradeoff = next(item for item in summary["tradeoffs"] if item["id"] == "beta")
+        self.assertAlmostEqual(tradeoff["speed"]["change"], 1.5)
+        self.assertEqual(tradeoff["speed"]["vs_baseline"], "better")
+        self.assertEqual(tradeoff["latency"]["vs_baseline"], "equal")
+        self.assertAlmostEqual(tradeoff["quality"]["change"], -25.0)
+        self.assertEqual(tradeoff["quality"]["vs_baseline"], "worse")
+        self.assertAlmostEqual(tradeoff["memory"]["change"], 2000)
+        self.assertEqual(tradeoff["memory"]["vs_baseline"], "better")
+        self.assertTrue(tradeoff["gated"])
+
+    def test_unstable_candidate_is_gated_and_suppresses_the_run(self) -> None:
+        plan = comparison_plan(baseline="alpha")
+        samples = full_samples("alpha") + [
+            comparison_failure("beta", 0, 0),
+            comparison_sample("beta", 0, 1),
+            comparison_sample("beta", 1, 0),
+            comparison_sample("beta", 1, 1),
+        ]
+        summary = summarize(plan, samples)
+
+        # The unchanged global contract still suppresses every leader.
+        self.assertEqual(summary["leaders"], [])
+        self.assertIsNone(summary["evidence"])
+        self.assertEqual(summary["uncertainty"]["gated"], ["beta"])
+
+        finding = next(item for item in summary["negative_findings"] if item["id"] == "beta")
+        self.assertEqual(finding["stability_errors"], 1)
+        self.assertTrue(finding["gated"])
+        self.assertEqual(finding["regressed_cases"], [])
+
+    def test_baseline_cases_need_full_agreement(self) -> None:
+        plan = comparison_plan(baseline="alpha")
+        samples = [
+            comparison_sample("alpha", 0, 0),
+            comparison_sample("alpha", 0, 1),
+            comparison_sample("alpha", 1, 0),
+            comparison_sample("alpha", 1, 1, correct=False),
+        ] + [
+            comparison_sample("beta", 0, 0, correct=False),
+            comparison_sample("beta", 0, 1),
+            comparison_sample("beta", 1, 0),
+            comparison_sample("beta", 1, 1),
+        ]
+        summary = summarize(plan, samples)
+
+        # Case 1 was not fully passed by the baseline, so only case 0 counts.
+        self.assertEqual(summary["baseline"]["passed_cases"], [0])
+        self.assertEqual(summary["leaders"], ["alpha"])
+        self.assertEqual(summary["uncertainty"]["gated"], ["beta"])
+
+        finding = next(item for item in summary["negative_findings"] if item["id"] == "beta")
+        self.assertEqual(finding["regressed_cases"], [0])
+
+    def test_unknown_baseline_candidate_is_rejected(self) -> None:
+        plan = comparison_plan(baseline="gamma")
+
+        with self.assertRaises(ValueError):
+            summarize(plan, full_samples("alpha") + full_samples("beta"))
+
+    def test_without_a_baseline_the_summary_stays_legacy(self) -> None:
+        plan = comparison_plan()
+        samples = full_samples("alpha") + full_samples("beta")
+        summary = summarize(plan, samples)
+
+        self.assertIsNone(summary["baseline"])
+        self.assertIsNone(summary["tradeoffs"])
+        self.assertEqual(summary["negative_findings"], [])
+        self.assertEqual(summary["comparison_kind"], "unknown")
+        self.assertEqual(summary["uncertainty"]["gated"], [])
+        self.assertEqual(summary["leaders"], ["alpha", "beta"])
+
+    def test_tradeoffs_stay_unknown_without_medians(self) -> None:
+        plan = comparison_plan(baseline="alpha")
+        beta = []
+
+        for case in range(2):
+            for repeat in range(2):
+                sample = comparison_sample("beta", case, repeat)
+                del sample["tokens_per_second"]
+                beta.append(sample)
+
+        summary = summarize(plan, full_samples("alpha") + beta)
+        tradeoff = summary["tradeoffs"][0]
+
+        self.assertIsNone(tradeoff["speed"]["value"])
+        self.assertIsNone(tradeoff["speed"]["change"])
+        self.assertEqual(tradeoff["speed"]["vs_baseline"], "unknown")
+
+
+class ComparisonKindTests(unittest.TestCase):
+    """Configuration records classify engine vs configuration vs model runs."""
+
+    def record(self, **overrides: object) -> dict:
+        base = {"model_revision": "rev-1", "engine_build": "build-1", "quant": "q4_k_m"}
+        base.update(overrides)
+
+        return base
+
+    def kind(self, records: dict) -> str:
+        plan = comparison_plan(configurations=records)
+        samples = full_samples("alpha") + full_samples("beta")
+
+        return summarize(plan, samples)["comparison_kind"]
+
+    def test_equal_model_precision_engine_comparison(self) -> None:
+        records = {"alpha": self.record(), "beta": self.record(engine_build="build-2")}
+
+        self.assertEqual(self.kind(records), "engine")
+
+    def test_engine_and_cache_change_is_mixed(self) -> None:
+        records = {
+            "alpha": self.record(),
+            "beta": self.record(engine_build="build-2", kv_cache="q8"),
+        }
+
+        self.assertEqual(self.kind(records), "mixed")
+
+    def test_configuration_tradeoff(self) -> None:
+        records = {"alpha": self.record(), "beta": self.record(kv_cache="q8")}
+
+        self.assertEqual(self.kind(records), "configuration")
+
+    def test_model_and_mixed_comparisons(self) -> None:
+        other_model = self.record(model_revision="rev-2")
+        self.assertEqual(self.kind({"alpha": self.record(), "beta": other_model}), "model")
+        self.assertEqual(
+            self.kind(
+                {
+                    "alpha": self.record(),
+                    "beta": self.record(model_revision="rev-2", engine_build="build-2"),
+                }
+            ),
+            "mixed",
+        )
+
+    def test_thin_evidence_stays_unknown(self) -> None:
+        # Partial coverage, a missing identity field and identical records
+        # all leave the compared dimension unknown.
+        thin_identity = {"alpha": {"quant": "q8"}, "beta": self.record(engine_build="build-2")}
+        self.assertEqual(self.kind({"alpha": self.record()}), "unknown")
+        self.assertEqual(self.kind(thin_identity), "unknown")
+        self.assertEqual(self.kind({"alpha": self.record(), "beta": self.record()}), "unknown")
+
+    def test_rows_carry_their_configuration_record(self) -> None:
+        plan = comparison_plan(configurations={"beta": {"kv_cache": "q8"}})
+        summary = summarize(plan, full_samples("alpha") + full_samples("beta"))
+        rows = {row["id"]: row for row in summary["rows"]}
+
+        self.assertEqual(rows["beta"]["configuration"], {"kv_cache": "q8"})
+        self.assertIsNone(rows["alpha"]["configuration"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -138,6 +138,94 @@ class Compare(unittest.TestCase):
             send.assert_not_called()
         self.assertEqual(report["samples"][0]["error"], "budget")
 
+    def test_optional_configuration_records(self) -> None:
+        self.spec["configurations"] = {
+            "a": {
+                "model_revision": "rev-a",
+                "engine_build": "build-1",
+                "quant": "q4_k_m",
+                "kv_cache": "q8",
+                "mtp": True,
+                "nvme_streaming": False,
+            }
+        }
+        self.assertEqual(self.plan()["configurations"], self.spec["configurations"])
+
+        for bad in ({"unknown_field": "x"}, {"mtp": "yes"}, {}, {"model_revision": " "}):
+            with (
+                patch.dict(self.spec["configurations"]["a"], bad, clear=True),
+                self.assertRaises(ValueError),
+            ):
+                self.plan()
+
+        self.spec["configurations"]["missing"] = {"quant": "q4_k_m"}
+        with self.assertRaises(ValueError):
+            self.plan()
+
+        for broken in ([], {}, "records"):
+            self.spec["configurations"] = broken
+            with self.assertRaises(ValueError):
+                self.plan()
+
+    def test_baseline_must_name_a_candidate(self) -> None:
+        self.spec["baseline"] = "a"
+        self.assertEqual(self.plan()["baseline"], "a")
+
+        self.spec["baseline"] = "missing"
+        with self.assertRaises(ValueError):
+            self.plan()
+
+        self.spec["baseline"] = 5
+        with self.assertRaises(ValueError):
+            self.plan()
+
+    def test_optional_fields_bind_approval(self) -> None:
+        plain = self.plan()["approval"]
+
+        self.spec["configurations"] = {"a": {"quant": "q4_k_m"}}
+        self.assertNotEqual(plain, self.plan()["approval"])
+
+        self.spec.pop("configurations")
+        self.spec["baseline"] = "b"
+        self.assertNotEqual(plain, self.plan()["approval"])
+
+    def test_unknown_spec_keys_stay_rejected(self) -> None:
+        self.spec["extra"] = 1
+        with self.assertRaises(ValueError):
+            self.plan()
+
+    def test_run_applies_the_baseline_gate(self) -> None:
+        self.spec["baseline"] = "a"
+        ok = {
+            "correct": True,
+            "tokens_per_second": 2,
+            "prompt_tokens": 10,
+            "ttft_ms": 1,
+            "elapsed_ms": 50,
+        }
+        fast_wrong = {
+            "correct": False,
+            "tokens_per_second": 9,
+            "prompt_tokens": 10,
+            "ttft_ms": 1,
+            "elapsed_ms": 20,
+        }
+        # One case, two repeats, rotating order (a,b) then (b,a);
+        # b answers the case wrong on the second repeat.
+        results = [ok, ok, fast_wrong, ok]
+
+        with patch.object(compare, "exchange", side_effect=results):
+            report = compare.run(self.plan(), self.plan()["approval"])
+
+        self.assertEqual(report["leaders"], ["a"])
+        self.assertEqual(report["uncertainty"]["gated"], ["b"])
+        self.assertEqual(list(report["evidence"]["results"]), ["a"])
+        self.assertEqual(report["settings"]["baseline"], "a")
+
+        tradeoff = report["tradeoffs"][0]
+        self.assertTrue(tradeoff["gated"])
+        self.assertEqual(tradeoff["speed"]["vs_baseline"], "better")
+
     def test_cli_loopback_report_and_no_overwrite(self) -> None:
         server = HTTPServer(("127.0.0.1", 0), Responder)
         server.calls = []

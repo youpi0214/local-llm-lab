@@ -2,6 +2,7 @@
 
 import copy
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -139,3 +140,69 @@ class Selection(unittest.TestCase):
             metric["evidence"] = "estimated"
         goals = self.goals | {"role": "chat", "min_speed": 1}
         self.assertFalse(selection.compare(self.host, self.models, goals, data)["shortlist"])
+
+    def test_matched_baseline_gates_lower_quality(self) -> None:
+        baseline_id = "llama.cpp/qwen3-8b-q4_k_m/cpu"
+        result = self.example("--baseline", baseline_id)
+
+        self.assertEqual(result["leaders"], [baseline_id])
+        self.assertEqual(
+            result["baseline"],
+            {
+                "id": baseline_id,
+                "suite": "fictional-chat-cpu-v1",
+                "quality_pct": 92,
+                "gated": [
+                    "llama.cpp/qwen3-4b-q4_k_m/cpu",
+                    "llama.cpp/qwen3-4b-q8_0/cpu",
+                ],
+            },
+        )
+        conflicts = {
+            row["id"]
+            for row in result["excluded"]
+            if "baseline_quality" in row["conflicts"]
+        }
+        self.assertEqual(
+            conflicts,
+            {"llama.cpp/qwen3-4b-q4_k_m/cpu", "llama.cpp/qwen3-4b-q8_0/cpu"},
+        )
+        self.assertNotIn("baseline", result["goals"])
+
+    def test_matched_baseline_suite_must_match(self) -> None:
+        data = json.loads(DEMO.read_text())
+        data["results"]["llama.cpp/qwen3-4b-q8_0/cpu"]["suite"] = "fictional-chat-cpu-v2"
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "evidence.json"
+            path.write_text(json.dumps(data))
+            args = choose.build_parser().parse_args(
+                [
+                    "--simulate",
+                    str(HOSTS / "cpu-only.json"),
+                    "--role",
+                    "chat",
+                    "--evidence",
+                    str(path),
+                    "--baseline",
+                    "llama.cpp/qwen3-4b-q4_k_m/cpu",
+                ]
+            )
+            result = choose.report(args)
+
+        self.assertEqual(result["baseline"]["gated"], ["llama.cpp/qwen3-4b-q8_0/cpu"])
+        q8 = next(row for row in result["excluded"] if row["id"] == "llama.cpp/qwen3-4b-q8_0/cpu")
+        self.assertIn("baseline_suite", q8["conflicts"])
+
+    def test_matched_baseline_requires_matching_evidence(self) -> None:
+        with self.assertRaises(ValueError):
+            self.example("--baseline", "llama.cpp/missing/cpu")
+
+        args = choose.build_parser().parse_args(
+            ["--simulate", str(HOSTS / "cpu-only.json"), "--role", "chat", "--baseline", "x"]
+        )
+        with self.assertRaises(ValueError):
+            choose.report(args)
+
+    def test_baseline_is_absent_by_default(self) -> None:
+        self.assertIsNone(self.compare()["baseline"])

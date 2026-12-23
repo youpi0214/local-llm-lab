@@ -40,6 +40,11 @@ flags, then run again.
 - `--catalog` points at an alternative selection catalog. The default is
   `configs/selection.json`.
 - `--evidence` adds private observations for this workload.
+- `--baseline ID` opts into a matched baseline gate on measured evidence.
+  The ID must appear in the evidence results. Candidates measured on
+  another suite are excluded with a `baseline_suite` conflict and
+  candidates below the baseline quality with `baseline_quality`. See
+  [comparisons](comparisons.md).
 
 Malformed goals, catalogs, fixtures or evidence abort with a usage error that
 points back to this guide. Nothing partial is printed.
@@ -53,6 +58,7 @@ in the evidence file must match the goals exactly.
 ```sh
 python3 -B -m lab.choose --simulate examples/hardware/cpu-only.json --role chat --evidence examples/selection/demo.json
 python3 -B -m lab.choose --simulate examples/hardware/cpu-only.json --role chat --evidence examples/selection/demo.json --priority quality
+python3 -B -m lab.choose --simulate examples/hardware/cpu-only.json --role chat --evidence examples/selection/demo.json --baseline llama.cpp/qwen3-8b-q4_k_m/cpu
 ```
 
 The reply reports `simulated: true` and `synthetic_evidence: true`. It also
@@ -61,7 +67,10 @@ carries `rank`, `score`, `rationale` and `confidence`. Excluded rows list
 their `conflicts` and `unknown` fields.
 
 With these fictional numbers the 4B Q4_K_M leads on balance and the 8B
-Q4_K_M leads on quality. Replace cpu-only.json with reference.json and
+Q4_K_M leads on quality. Against the 8B row as a matched baseline, both 4B
+rows fall below its quality and are excluded with `baseline_quality`, so
+the reply reports a `baseline` block with the reference suite, quality and
+gated IDs, and the 8B row leads alone. Replace cpu-only.json with reference.json and
 additional GPU options lack observations. The candidates then tie.
 This demo illustrates the scoring policy. It is not a model benchmark.
 
@@ -328,6 +337,11 @@ with matching conditions. This tool trusts those labels. Review published
 numbers against your hardware before using them. Quality is the percentage
 of representative tasks passed. Latency is time to first token in ms,
 speed is generated tokens per second, and power is system draw in watts.
+
+With `--baseline ID`, matching is enforced rather than only advised: every
+measured row must share the baseline row's `suite`, and a candidate below
+the baseline `quality_pct` is excluded instead of ranked. Rows without a
+measurement are not gated; they keep their hardware-only status.
 
 Keys must reference profiles in the catalog. Unknown keys abort the run. The
 `synthetic` flag is true only for fixture demonstrations.

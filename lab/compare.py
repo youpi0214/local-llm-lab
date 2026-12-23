@@ -12,6 +12,28 @@ from .comparison import summarize
 from .ranking import PRIORITIES
 from .recommend import ROLES
 
+SPEC_FIELDS = {"cases", "candidates", "repeats", "seconds", "max_tokens"}
+OPTIONAL_SPEC_FIELDS = {"configurations", "baseline"}
+
+# Reviewed configuration facts a candidate record may list. Identity fields
+# describe what is compared; the rest describe how it runs.
+CONFIG_TEXT_FIELDS = (
+    "model_revision",
+    "engine_build",
+    "quant",
+    "cpu",
+    "ram_bandwidth",
+    "ram",
+    "storage",
+    "gpu",
+    "kv_cache",
+    "offload",
+    "expert_placement",
+    "caching",
+    "kernels",
+)
+CONFIG_BOOL_FIELDS = ("nvme_streaming", "speculation", "mtp", "prefix_cache")
+
 
 def digest(data: dict) -> str:
     """Bind approval to normalized private inputs."""
@@ -56,10 +78,57 @@ def candidates(bindings: list, shortlist: list) -> list[dict]:
     return choices
 
 
-def prepare(selection: dict, spec: dict) -> dict:
-    """Validate workload, destination bindings and total budget before any request."""
+def configurations(spec: dict, candidate_ids: set[str]) -> dict:
+    """Validate optional per-candidate configuration records.
 
-    require(set(spec) == {"cases", "candidates", "repeats", "seconds", "max_tokens"})
+    A record lists any reviewed fact about one candidate: the exact model
+    revision, engine build and quant, CPU, RAM bandwidth, RAM, storage, GPU,
+    KV cache, offload, expert placement, caching, NVMe streaming,
+    speculation, MTP, prefix cache and kernels. Facts stay unknown when
+    omitted. Text fields are non-empty strings, feature flags are booleans,
+    and unknown fields or candidate ids abort the preview.
+    """
+
+    if "configurations" not in spec:
+        return {}
+
+    records = spec["configurations"]
+    require(isinstance(records, dict) and records)
+    allowed = set(CONFIG_TEXT_FIELDS) | set(CONFIG_BOOL_FIELDS)
+
+    for candidate_id, record in records.items():
+        require(text(candidate_id, 256) in candidate_ids)
+        require(isinstance(record, dict) and record and set(record) <= allowed)
+
+        for field, value in record.items():
+            if field in CONFIG_TEXT_FIELDS:
+                text(value, 256)
+            else:
+                require(type(value) is bool)
+
+    return records
+
+
+def baseline(spec: dict, candidate_ids: set[str]) -> str | None:
+    """Validate the optional baseline reference against the candidate ids."""
+
+    reference = spec.get("baseline")
+
+    if reference is None:
+        return None
+
+    require(text(reference, 256) in candidate_ids)
+    return reference
+
+
+def prepare(selection: dict, spec: dict) -> dict:
+    """Validate workload, destination bindings and total budget before any request.
+
+    Optional 'configurations' records and a 'baseline' reference are part of
+    the spec and therefore bound into the approval fingerprint.
+    """
+
+    require(SPEC_FIELDS <= set(spec) <= SPEC_FIELDS | OPTIONAL_SPEC_FIELDS)
     goals = selection["goals"]
     require(isinstance(goals, dict))
     require(goals["role"] in ROLES and goals["priority"] in PRIORITIES)
@@ -76,6 +145,9 @@ def prepare(selection: dict, spec: dict) -> dict:
         text(case["expected"], 4096)
 
     choices = candidates(spec["candidates"], selection["shortlist"])
+    ids = {choice["id"] for choice in choices}
+    configurations(spec, ids)
+    baseline(spec, ids)
     repeats = integer(spec["repeats"], 1, 5)
     requests = len(choices) * len(cases) * repeats
     require(requests <= 36)
