@@ -82,6 +82,9 @@ def validate_profile(model: dict) -> None:
     if model["privacy"] not in ("local", "external") or not number(model["api_usd"]):
         raise ValueError("Invalid privacy or API budget metadata")
 
+    if "moe" in model and type(model["moe"]) is not bool:
+        raise ValueError("Invalid MoE flag")
+
 
 def profiles(path: Path = CATALOG) -> list[dict]:
     """Load the comparison catalog without changing the deployment catalog."""

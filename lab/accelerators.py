@@ -314,6 +314,12 @@ def _entry(record: object, seen: set[str]) -> dict:
         "constraints": constraints,
     }
 
+    if "profile_backend" in record:
+        backend = _text(record["profile_backend"], "profile_backend", (1, 40))
+        if constraints.get("backend", backend) != backend:
+            raise ValueError("Profile backend disagrees with the device constraint")
+        entry["profile_backend"] = backend
+
     for field in ("label",):
         value = record.get(field)
 
@@ -495,7 +501,7 @@ def screen_host(host: dict, entries: list[dict], device_index: int = 0) -> dict:
     by_backend: dict[str, dict[str, str]] = {}
     for entry, result in zip(ordered, results, strict=True):
         engine = result["engine"].casefold()
-        backend = entry["constraints"].get("backend")
+        backend = entry.get("profile_backend") or entry["constraints"].get("backend")
         if backend:
             builds = by_backend.setdefault(engine, {})
             key = backend.casefold()

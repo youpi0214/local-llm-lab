@@ -35,6 +35,7 @@
       ],
       "model": "Qwen4-35B-A3B",
       "quantization": "NVFP4",
+      "moe": true,
       "backends": [
         "hybrid"
       ],
