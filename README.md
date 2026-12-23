@@ -49,6 +49,23 @@ From v0.10.0, `python3 -B -m lab.update review` checks the latest release
 on GitHub. You can stage a separate toolkit folder or upgrade a compatible
 managed OpenCode client. Automatic patch installation is opt-in.
 
+Ask your agent to review updates and wait for your approval, or run
+`python3 -B -m lab.update review` yourself. For startup notices, launch
+OpenCode with `python3 -B -m lab.maintenance opencode`. Other clients can
+run `python3 -B -m lab.maintenance launch` manually. It never installs anything, and
+`python3 -B -m lab.maintenance inventory` reviews your checkout, managed
+client and recorded services offline. See [startup notices](docs/updates.md#startup-notices)
+for the cadence, locks and offline rules. Both maintenance paths are side by
+side in the [update guide](docs/updates.md#agent-or-manual-maintenance):
+
+| Step | Agent path | Manual path |
+|---|---|---|
+| Approve | Review the evidence, then confirm the exact version | Run `python3 -B -m lab.update review VERSION` and read the notes |
+| Backup | Keep private transaction backups and the old checkout | Preserve the same folders yourself |
+| Verify | Report status and reload results back to you | Run `python3 -B -m lab.deploy status` and `opencode reload` |
+| Roll back | Propose with evidence, then wait for approval | Run `python3 -B -m lab.update rollback` |
+| Unsupported | Stop and report the blocker | Follow the release notes or a manual migration |
+
 ### Try it without a GPU
 
 Run this from the repository root with Python 3.12+. It reads a fictional

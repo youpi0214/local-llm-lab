@@ -54,6 +54,49 @@ service or hook. A failed poll still consumes the day, so a broken network
 cannot cause a retry loop. For a one-off comparison, run
 `python3 -B -m lab.update check`.
 
+## Startup notices
+
+Run `python3 -B -m lab.maintenance opencode` from the toolkit to start
+OpenCode and check for updates in a separate short-lived process. The client
+starts without waiting for the network. To opt out, start OpenCode normally.
+Other clients can run `python3 -B -m lab.maintenance launch` manually for a
+single foreground check. No background service or plugin hook is installed.
+
+The check stays silent when
+the update mode is `off`, when `LAB_OFFLINE=1` is set, when the daily check is
+not due, or when another startup already holds the private lock under
+`~/.local/state/local-llm-lab/`. A failed check consumes the day like a
+successful one, so a broken network cannot cause a retry loop. A notice only
+points at `python3 -B -m lab.update review`; it never installs, stages or
+runs release code.
+
+`python3 -B -m lab.maintenance inventory` reviews this checkout, the managed
+OpenCode client and any recorded services without network access. It reports
+each version, the release-notes links, whether compatibility is verified or
+still unknown, drift, unfinished transactions and the safe next step. Service
+versions stay unknown until you verify them with
+`python3 -B -m lab.deploy server`; the inventory never queries, starts or
+executes services.
+
+## Agent or manual maintenance
+
+Both paths reach the same verified outcome. In the agent path the toolkit may
+run the commands and show the evidence, but you approve every change. The
+manual path runs the same commands yourself. Read the full release notes
+before approving anything.
+
+| Step | Agent path | Manual path |
+|---|---|---|
+| Approval | The agent runs review and preview, shows the summary, changelog, drift and eligibility, then waits for your exact version and commit. | You run `python3 -B -m lab.update review VERSION` and `python3 -B -m lab.update preview`, then read the notes yourself. |
+| Backup | The agent keeps the private transaction backups and the previous checkout and never deletes them to pass a check. | You keep `~/.local/state/local-llm-lab/` private and preserve the old checkout folder. |
+| Installation | The agent confirms download and restart uncertainty, then applies only the approved version and commit. | Run `python3 -B -m lab.update upgrade VERSION --commit SHA` for the approved client. |
+| Verification | The agent reports `python3 -B -m lab.deploy status`, reload guidance, failures and unknowns. | You run `python3 -B -m lab.deploy status` and `opencode reload` when idle. |
+| Rollback | The agent proposes `python3 -B -m lab.update rollback` with evidence and waits for approval. | You run `python3 -B -m lab.update rollback` from the previous checkout. |
+| Unsupported components | The agent reports the blocker and stops; it never substitutes another engine, service or client. | You follow the release notes or a manual migration and keep the old setup. |
+
+The [limits](#limits), [Recover](#recover) and
+[Approve an upgrade](#approve-an-upgrade) sections apply to both paths.
+
 ## Privacy and offline use
 
 The explicit `check` command lists Git tags even in off mode. Online sync,
