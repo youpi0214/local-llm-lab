@@ -23,52 +23,24 @@ connect a client and verify a real reply. Start fresh or keep a setup that works
 | Use a model I already run | [Connect an interface and verify away access](docs/completion.md) |
 | Maintain an installation | [Review updates and recovery](#updates-and-maintenance) |
 
-For planning and offline examples you need Python 3.12 or newer. On Windows
-use `py -3` in place of `python3`. The automated inference installer targets
-the [reference Linux server](docs/reference-deployment.md#quick-start).
-The planner supports other hardware and existing engines.
-
 ## Start with your own agent
 
-Use one computer or connect a workstation to an existing inference server.
-Your coding agent can guide you through the choices. You can also follow the
-[manual setup guide](docs/onboarding.md) with Python 3.12 or newer.
-
-```sh
-git clone https://github.com/youpi0214/local-llm-lab.git
-cd local-llm-lab
-```
-
-The commands above follow development on main. For a repeatable setup,
-choose a [published tag](docs/stable.md#first-ten-minutes). The
-[support matrix](docs/stable.md#supported-platforms-and-evidence) separates
-physical tests, native CI and simulated hardware.
-
-Open the folder in your coding agent. Check its data-sharing settings before
-giving it access to private files. Then paste this prompt.
+Use Codex CLI, Claude Code, OpenCode or a local agent that can inspect and
+edit files, run terminal commands and read GitHub releases. Open it in an
+empty folder and paste this prompt.
 
 ```text
-Read AGENTS.md and guide me through Local LLM Lab. Ask one question at a
-time. Start with what I want to do and what already works. Use python3 -B -m lab.start
-as a guide, skip questions I’ve answered and offer a simulation if useful.
+Help me set up local AI using https://github.com/youpi0214/local-llm-lab
 
-Preserve my setup. Ask before inspecting hardware, sharing data or making
-changes. Compare options using evidence for my hardware and workload.
-Show a reversible plan and get approval before downloads, configuration,
-network changes, service actions or benchmarks.
-
-Stay with me until my model answers a real request, I can use it through
-my chosen interface, and I can reach it securely away from home. I can
-decline the interface or away access separately. Verify each accepted
-step, offer relevant tools and keep unresolved checks open.
-
-Use lab.workflow to save progress privately outside Git with my consent.
-Answer side questions, then return to
-the next unfinished step. Respect corrections, pauses and cancellations.
-After compaction, lost context or handoff, reread AGENTS.md and check the
-private workflow status. Reconcile my goal and current requirements with
-verified progress before continuing. Never assume past permission.
+Clone the latest published stable release from GitHub at its exact tag,
+never main. Verify the tag commit and version before running code.
+Read AGENTS.md before setup and follow it throughout. Reread it after
+compaction or handoff. Guide me through verified setup for my hardware,
+goals and preferences.
 ```
+
+Prefer to do it yourself? The [onboarding guide](docs/onboarding.md) covers
+the same steps, including the manual commands.
 
 ### Try installation and recovery offline
 

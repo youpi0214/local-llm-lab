@@ -114,11 +114,10 @@ def fetch(root: Path, version: str, commit: str) -> None:
     verify_checkout(root, version)
 
 
-def published(version: str) -> None:
-    """Require a published, non-prerelease GitHub release in addition to the Git ref."""
+def release_version(endpoint: str) -> str:
+    """Read stable metadata from the project's latest or tag endpoint."""
 
-    version_key(version)
-    url = f"https://api.github.com/repos/youpi0214/local-llm-lab/releases/tags/v{version}"
+    url = f"https://api.github.com/repos/youpi0214/local-llm-lab/releases/{endpoint}"
     request = urllib.request.Request(url, headers={"User-Agent": "local-llm-lab-updater"})
     with urllib.request.urlopen(request, timeout=15) as response:
         if response.geturl() != url:
@@ -127,12 +126,25 @@ def published(version: str) -> None:
 
     if (
         not isinstance(release, dict)
-        or release.get("tag_name") != "v" + version
+        or not isinstance(release.get("tag_name"), str)
+        or not release["tag_name"].startswith("v")
         or not release.get("published_at")
         or release.get("draft") is not False
         or release.get("prerelease") is not False
     ):
         raise ValueError("Expected a published stable release.")
+
+    version = release["tag_name"][1:]
+    version_key(version)
+    return version
+
+
+def published(version: str) -> None:
+    """Require a published release matching the version selected by the owner."""
+
+    version_key(version)
+    if release_version(f"tags/v{version}") != version:
+        raise ValueError("Expected a published stable release matching the requested tag.")
 
 
 def stage(destination: Path, version: str, commit: str) -> None:
