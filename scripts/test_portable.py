@@ -1,4 +1,4 @@
-"""Run the portable client suite on the host OS, with no model or account."""
+"""Check native discovery and exercise the portable client with offline fixtures."""
 
 import json
 import platform
@@ -13,16 +13,19 @@ from lab.discovery import discover
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = (
+    "aftercare",
     "compare",
     "comparison_scores",
     "deployment",
     "discovery",
     "discovery_selection",
     "doctor",
+    "guide",
     "inventory",
     "lifecycle",
     "planner",
     "portable",
+    "privacy",
     "public_examples",
     "recommend",
     "recommend_cli",

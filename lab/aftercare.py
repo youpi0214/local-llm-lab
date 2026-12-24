@@ -415,7 +415,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         metavar="DIRECTORY",
-        help="Write MY-LLM-GUIDE.md privately into DIRECTORY (requires --facts).",
+        help=(
+            "Write MY-LLM-GUIDE.md privately into DIRECTORY (requires --facts). "
+            "On Windows owner ACLs are neither checked nor set; make DIRECTORY "
+            "private to your account before the write."
+        ),
     )
 
     return parser

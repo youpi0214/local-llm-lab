@@ -177,7 +177,7 @@ class NoMutation(AftercareTestBase):
         self.assertNotIn("updated", workflow_state)
         self.assertEqual(fingerprint_tree(legacy), before)
 
-        with closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True)) as db:
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
             tables = {
                 row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
             }

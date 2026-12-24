@@ -59,13 +59,14 @@ and the state directories private.
 
 | Check | Covers | Does not cover |
 |---|---|---|
-| Native CI matrix: `portable` job on ubuntu, windows and macos runners | `scripts/test_portable.py`: native discovery, `doctor --export`, client plan, adapters, rollback suites; policy tests on non-Linux; the client smoke below with pinned CLI 2.6.6 | A real server or model |
+| Native CI matrix: `portable` job on ubuntu, windows and macos runners | `scripts/test_portable.py`: native discovery, `doctor --export`, client plan, adapters, rollback, aftercare, guide and private-path suites; policy tests on non-Linux; the client smoke below with pinned CLI 2.6.6 | Real hardware inference, a real server or a model |
 | `python3 -B scripts/client_smoke.py` | Loopback fixture in a disposable home: install, rollback, CLI reply, ACP v1 `initialize`, `session/new` and `session/prompt` round trips | Real inference, the Zed GUI |
 | A full Zed GUI session | Manual observation only | Anything automated |
 
-The smoke run answers from fixed synthetic data on 127.0.0.1. No production
-adapters exist for other inference engines or cloud providers
-([support matrix](deployments.md#support-matrix)).
+Native discovery reads the runner hardware. Client checks use fixtures
+without contacting an inference provider. The smoke run answers from fixed
+synthetic data on 127.0.0.1. No production adapters exist for other inference
+engines or cloud providers ([support matrix](deployments.md#support-matrix)).
 
 ## Doctor report and export
 

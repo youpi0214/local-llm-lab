@@ -100,7 +100,7 @@ Other models may still fit. [See how recommendations work](docs/recommendations.
 | Live deployment | Linux x86-64, NVIDIA Blackwell sm_120 | Inference, clients and benchmark replay on the reference system |
 | Upstream claims | NVIDIA Ada and AMD RDNA 4 | Basalt-Ada and Caldera compatibility screening only |
 | Simulated hardware | Low VRAM, AMD, Apple silicon, CPU-only and reference fixtures | Planner decisions only |
-| [Native client CI](docs/platforms.md) | Ubuntu, Windows and macOS | Discovery, install, terminal and ACP with synthetic replies, rollback |
+| [Native client CI](docs/platforms.md) | Ubuntu, Windows and macOS | Discovery, install, terminal and ACP with synthetic replies, rollback and private-path checks |
 
 To see which profiles have runnable adapters, use `python3 -B -m lab adapters`.
 This checks the installed code without contacting a provider.
