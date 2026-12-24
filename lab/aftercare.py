@@ -1,10 +1,15 @@
-"""Read-only aftercare: turn a post-setup symptom into safe next steps.
+"""Offline aftercare: turn a post-setup symptom into safe next steps.
 
 The report never writes to the workflow store and never runs services, shell
 commands, network calls or installs. Workflow facts come from
 CheckpointStore.status(), which reads with migration disabled and creates
 nothing; managed client records are only inspected when the owner asks with
 --check-client. Secret and checkpoint text never reaches the output.
+
+The only write is opt-in: --write-guide DIRECTORY together with --facts FILE
+generates one private personalized guide through lab.guide, outside any Git
+checkout. The default report stays read-only, and no path, raw fact or secret
+is ever printed.
 """
 
 import argparse
@@ -13,7 +18,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-from . import workflow
+from . import guide, workflow
 from .deploy import Client
 
 NOTICE = (
@@ -399,20 +404,53 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path.home(),
         help="Home directory to inspect with --check-client.",
     )
+    parser.add_argument(
+        "--facts",
+        type=Path,
+        default=None,
+        help="Private facts JSON used with --write-guide.",
+    )
+    parser.add_argument(
+        "--write-guide",
+        type=Path,
+        default=None,
+        metavar="DIRECTORY",
+        help="Write MY-LLM-GUIDE.md privately into DIRECTORY (requires --facts).",
+    )
 
     return parser
 
 
 def main() -> None:
-    """Print one read-only report without touching the machine."""
+    """Print one read-only report; optionally write one private guide."""
 
     parser = build_parser()
     args = parser.parse_args()
+
+    if (args.facts is None) != (args.write_guide is None):
+        parser.error("--write-guide and --facts work together; each alone is incomplete.")
+
+    guide_requested = args.facts is not None
 
     try:
         report = build_report(args.symptom, args.state, args.home, args.check_client)
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.error(f"Cannot build the report. Check local state ({type(error).__name__}).")
+
+    if guide_requested:
+        try:
+            guide.write_guide(args.facts, args.write_guide)
+        except guide.GuideError as error:
+            parser.error(str(error))
+        except (OSError, RuntimeError) as error:
+            parser.error(f"Could not write the guide ({type(error).__name__}).")
+
+        report["guide"] = {"written": True, "file": guide.GUIDE_FILENAME}
+        report["mode"] = "write-guide"
+        report["notice"] = (
+            "Private guide written. No live verification was performed. "
+            "Recovery steps require approval."
+        )
 
     print(json.dumps(report, indent=2))
 

@@ -152,6 +152,7 @@ Both examples use fictional data. [Reproduce the demo](docs/benchmark-modes.md#o
 | Connecting a workstation | [Clients](docs/clients.md) · [Networking](docs/networking.md) |
 | Running a benchmark campaign | [Checkpointed campaign](docs/reference-deployment.md#checkpointed-campaign) · [Recovery](docs/recovery.md) |
 | Maintaining the server | [Operations](docs/operations.md) · [Private search](docs/search.md) |
+| Recovering after a symptom | [Aftercare](docs/aftercare.md) |
 | Adopting a linked Basalt service | [Preview, verify and roll back](docs/deployments.md#adopt-a-linked-basalt-service) |
 | Reusing a running installation | [Deployment manager](docs/deployments.md) |
 | Keeping coding local with optional advice | [OpenCode routing](modules/opencode/README.md) |
