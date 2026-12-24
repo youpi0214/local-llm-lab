@@ -1,6 +1,6 @@
 # Aftercare
 
-`lab.aftercare` answers one question after a setup finished, stalled or broke: what should happen next? It reads the private workflow store and, only when the owner asks, the managed client records, then prints one read-only JSON report with symptom-specific checks, safe recovery steps and re-verification guidance. It never runs services, shell commands, network calls or installs, never prints secrets or checkpoint text, and makes no live verification claims.
+`lab.aftercare` answers one question after a setup finished, stalled or broke: what should happen next? It reads the private workflow store and, only when the owner asks, the managed client records, then prints one read-only JSON report with symptom-specific checks, safe recovery steps and re-verification guidance. It never runs services, shell commands, network calls or installs, never prints secrets or checkpoint text, and makes no live verification claims. The only write is opt-in: with `--facts` and `--write-guide` it can additionally generate one private personalized guide, described below.
 
 ## Shortest safe path
 
@@ -12,7 +12,41 @@ python3 -B -m lab.aftercare --symptom unreachable-endpoint
 python3 -B -m lab.aftercare --check-client
 ```
 
-Each invocation prints one JSON object: `workflow` facts, an optional `client` section, a `diagnosis` for the chosen `--symptom` and an ordered `next_steps` list. Pass `--state PATH` to read another private workflow store and `--home PATH` to inspect another home directory. Keep the output private.
+Each invocation prints one JSON object: `workflow` facts, an optional `client` section, a `diagnosis` for the chosen `--symptom` and an ordered `next_steps` list. Pass `--state PATH` to read another private workflow store and `--home PATH` to inspect another home directory. Keep the output private. When the guide flags below are used, the report also carries a `guide` confirmation and the notice records the single file that was written.
+
+## Personalized guide (opt-in)
+
+The default report stays read-only. With both flags, aftercare can additionally write one private, personalized `MY-LLM-GUIDE.md` for the owner:
+
+```sh
+python3 -B -m lab.aftercare --facts ~/my-facts.json --write-guide ~/private-guide
+```
+
+Save a private file outside Git, for example `~/my-facts.json`. Replace the sample values with your choices.
+
+```json
+{"engine":"llama.cpp","model":"example-7b","os":"linux","service_manager":"manual","ui":"web","declined":["remote-access"]}
+```
+
+Choose a new folder or an existing private one. The command leaves existing permissions unchanged. Never include secrets. Pattern checks cannot recognize every credential.
+
+The two flags work together; either alone is a usage error. The facts file is private structured JSON with a strict allowlist. The parser rejects unknown and duplicate fields, common credential patterns and unsafe identifier characters, and no rejection message echoes a submitted value. The guide is written only outside a Git checkout, into a 0700 folder, as an exclusive 0600 file. Symlinked and junction locations are refused and an existing guide is never overwritten. The command prints no paths, raw facts or secrets. The location rules mirror the [workflow checkpoints](workflow.md).
+
+| Field | Kind | Notes |
+|---|---|---|
+| `engine` | identifier, required | Safe engine name such as `ollama`, `llama.cpp` or `vllm` |
+| `os` | enum, required | `linux`, `macos`, `windows` |
+| `service_manager` | enum, required | `systemd`, `launchd`, `windows-service`, `docker`, `manual`, `unknown` |
+| `model` | identifier | Safe model id such as `qwen3:8b` |
+| `ui` | enum | `web`, `cli`, `desktop`, `api`, `unknown` |
+| `remote` | enum | `none`, `tailscale`, `wireguard`, `vpn`, `reverse-proxy`, `unknown` |
+| `devices` | enum list | `computer`, `phone` |
+| `tools` | enum list | `terminal`, `code-editor`, `notes`, `automation`, `voice`, `remote-desktop` |
+| `declined` | enum list | `interface`, `remote-access`, `phone`, `tools`, `updates`, `service-management` |
+
+Identifiers accept letters, digits, `.`, `_` and `-`; model ids also accept `:` and one internal `/`. Everything else is rejected. Declines are independent: the guide honors each one, never claims a live success and never invents verification evidence.
+
+The guide personalizes computer and phone use, start, stop and restart directions for the recorded service manager, model changes for the recorded engine, tools, updates, symptom recovery, rollback and re-verification. To regenerate after a setup change, move or remove the old file first; the tool never overwrites it. On Windows, POSIX modes 0700 and 0600 are not enforced. Protect the folder with NTFS permissions or encryption instead.
 
 ## What the report reads
 
@@ -51,7 +85,8 @@ The report never acts on these findings itself. For an unfinished transaction, c
 
 ## Limits
 
-- Read-only by design: the report cannot restart services, restore backups or install anything.
+- Read-only by design: the report cannot restart services, restore backups or install anything. The personalized guide is the only write, only with both guide flags, only outside a Git checkout and never over an existing file.
+- On Windows the guide folder and file cannot be forced to 0700 and 0600; NTFS permissions or encryption must protect them.
 - Completion counts are attestations recorded in the store, not new evidence.
 - The client section needs `--check-client`; without it the report never reads client records.
 - Nothing here replaces [recovery after an interruption](recovery.md) or the [agent guide](../AGENTS.md).
