@@ -41,6 +41,8 @@ class ReadmePrompt(unittest.TestCase):
         self.assertIn("never main", prompt)
         self.assertIn("AGENTS.md", prompt)
         self.assertIn("compaction", prompt)
+        self.assertIn("Ask before inspecting my hardware", prompt)
+        self.assertIn("blocked, stop", prompt)
 
 
 class AgentObligations(unittest.TestCase):
