@@ -34,9 +34,10 @@ Help me set up local AI using https://github.com/youpi0214/local-llm-lab
 
 Clone the latest published stable release from GitHub at its exact tag,
 never main. Verify the tag commit and version before running code.
-Read AGENTS.md before setup and follow it throughout. Reread it after
-compaction or handoff. Guide me through verified setup for my hardware,
-goals and preferences.
+Read and follow AGENTS.md first. Reread it after compaction or handoff.
+Ask before inspecting my hardware or changing my setup. If cloning is
+blocked, stop and help me get the release. Otherwise, ask one question
+at a time and guide me through verified setup for my goals.
 ```
 
 Prefer to do it yourself? The [onboarding guide](docs/onboarding.md) covers
