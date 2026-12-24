@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.0](https://github.com/youpi0214/local-llm-lab/compare/v1.1.0...v1.2.0) (2026-12-24)
+
+
+### Features
+
+* **aftercare:** diagnose setup problems and guide safe recovery offline ([#60](https://github.com/youpi0214/local-llm-lab/issues/60)) ([324a1b0](https://github.com/youpi0214/local-llm-lab/commit/324a1b095d551375662903b7f5fb18e2ac094006))
+* **aftercare:** generate a private guide from approved installation details ([#61](https://github.com/youpi0214/local-llm-lab/issues/61)) ([36f2ee7](https://github.com/youpi0214/local-llm-lab/commit/36f2ee790ba49e31d71e17608dd0e5090900a561))
+* **onboarding:** start from the latest verified stable release ([#42](https://github.com/youpi0214/local-llm-lab/issues/42)) ([d8e0fd0](https://github.com/youpi0214/local-llm-lab/commit/d8e0fd0ff39fb17686f9c4bf5661341c6ba902b2))
+* **selection:** explain quantization choices and propose bounded optimization trials ([#45](https://github.com/youpi0214/local-llm-lab/issues/45)) ([afbcb12](https://github.com/youpi0214/local-llm-lab/commit/afbcb1278fcc58719a16000d60912816d2e3679a))
+* **selection:** screen more engine families and rank on the selected device ([#44](https://github.com/youpi0214/local-llm-lab/issues/44)) ([a838009](https://github.com/youpi0214/local-llm-lab/commit/a8380091d113b697b015c80cadfdea858ded0081))
+
+
+### Bug Fixes
+
+* **privacy:** reject checkpoint junctions and test private paths across platforms ([#63](https://github.com/youpi0214/local-llm-lab/issues/63)) ([c97666f](https://github.com/youpi0214/local-llm-lab/commit/c97666f9d7a2c7da34a598f8e984816b999378fc))
+
 ## [1.1.0](https://github.com/youpi0214/local-llm-lab/compare/v1.0.1...v1.1.0) (2026-12-23)
 
 
