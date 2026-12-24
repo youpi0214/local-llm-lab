@@ -28,7 +28,7 @@ Save a private file outside Git, for example `~/my-facts.json`. Replace the samp
 {"engine":"llama.cpp","model":"example-7b","os":"linux","service_manager":"manual","ui":"web","declined":["remote-access"]}
 ```
 
-Choose a new folder or an existing private one. The command leaves existing permissions unchanged. Never include secrets. Pattern checks cannot recognize every credential.
+Choose a new folder or an existing private one. The command leaves existing permissions unchanged. On Windows the tool neither checks nor sets owner ACLs and a new folder inherits its parent's permissions, so make the folder private to your account before the first write. Never include secrets. Pattern checks cannot recognize every credential.
 
 The two flags work together; either alone is a usage error. The facts file is private structured JSON with a strict allowlist. The parser rejects unknown and duplicate fields, common credential patterns and unsafe identifier characters, and no rejection message echoes a submitted value. The guide is written only outside a Git checkout, into a 0700 folder, as an exclusive 0600 file. Symlinked and junction locations are refused and an existing guide is never overwritten. The command prints no paths, raw facts or secrets. The location rules mirror the [workflow checkpoints](workflow.md).
 

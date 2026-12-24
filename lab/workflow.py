@@ -549,7 +549,7 @@ class CheckpointStore:
 
         for part in (self.directory, *self.directory.parents):
             if part.is_symlink() or part.is_junction():
-                raise WorkflowError("Refusing a symlinked state path")
+                raise WorkflowError("Refusing a symlinked or junction state path")
 
         for parent in (self.directory, *self.directory.parents):
             if (parent / ".git").exists():
@@ -575,8 +575,8 @@ class CheckpointStore:
     def _check_database_file(self) -> None:
         """Reject a missing, redirected or shared database file."""
 
-        if self.database.is_symlink():
-            raise WorkflowError("Refusing a symlinked database file")
+        if self.database.is_symlink() or self.database.is_junction():
+            raise WorkflowError("Refusing a symlinked or junction database file")
 
         if not self.database.exists():
             raise WorkflowError(f"No checkpoint store at {self.database}. Run init first.")
@@ -962,7 +962,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    state_help = f"Private state directory (default: {DEFAULT_STATE_DIR})."
+    state_help = (
+        f"Private state directory (default: {DEFAULT_STATE_DIR}). "
+        "On Windows owner ACLs are neither checked nor set; make the directory "
+        "private to your account before the first write."
+    )
 
     for name, help_text in (
         ("init", "Create the private store"),

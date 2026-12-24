@@ -4,7 +4,7 @@ Record private installation checkpoints so a long installation can pause, hand o
 
 ## Shortest safe path
 
-Use Python 3.12 or newer. On Windows, use a folder that only your account can access. The tool checks Unix ownership and modes on POSIX systems but cannot verify Windows ACLs. The database is unencrypted.
+Use Python 3.12 or newer. On Windows, use a folder that only your account can access. The tool checks Unix ownership and modes on POSIX systems but neither verifies nor sets Windows ACLs: a new state directory inherits its parent folder's permissions, so make the parent private before the first write. The database is unencrypted.
 
 For a first checkpoint, paste this example when the checkpoint command waits for input. Send EOF with Ctrl+D on Unix or Ctrl+Z then Enter on Windows.
 
@@ -173,7 +173,7 @@ An agent should keep the store current while working:
 ## Verify
 
 - `python3 -B -m lab.workflow status` reports the revision, lifecycle, timestamp, newest summary and the completion checklist report when one is recorded.
-- Offline tests in `tests/test_workflow.py` cover stale edits, invalid input, interrupted writes, permission rules, pause/cancel, resume validation and drift. `tests/test_completion.py` covers the completion checklist. Run them from the repository root with `python3 -m unittest discover -s tests -v`.
+- Offline tests in `tests/test_workflow.py` cover stale edits, invalid input, interrupted writes, permission rules, pause/cancel, resume validation and drift. `tests/test_completion.py` covers the completion checklist. `tests/test_privacy.py` adds cross-platform junction refusal, private-mode and CLI privacy-help checks and also runs in the portable client CI. Run them from the repository root with `python3 -m unittest discover -s tests -v`.
 - The store never changes the machine and never contacts a provider. Disposable-home rehearsals remain the way to practice installation and rollback; see [onboarding](onboarding.md).
 
 ## Troubleshooting
@@ -181,7 +181,7 @@ An agent should keep the store current while working:
 - **Stale revision.** Another session wrote first. Run `status`, merge the newer summary and retry with the reported revision.
 - **Resume rejected.** Validation found drift or changed evidence. Read the differences, record a corrected baseline with `replace` after fresh owner approval and resume again.
 - **Store already initialized.** `init` is only for a new or interrupted store. Use `status` afterwards.
-- **Permission or symlink refusal.** The tool refuses unsafe locations and never repairs them. Review the directory yourself, then choose a private location outside Git.
+- **Permission or symlink refusal.** The tool refuses symlinked, junction or otherwise unsafe locations and never repairs them. Review the directory yourself, then choose a private location outside Git.
 - **Unreadable stored summary.** The database is private and append-only. Do not edit it by hand; start a new store if the history is damaged.
 
 ## Rollback and limitations
