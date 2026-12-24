@@ -100,6 +100,9 @@ class InventoryLoader(unittest.TestCase):
                 "caldera-rdna2",
                 "caldera-rdna3",
                 "caldera-rdna35",
+                "llama-cpp-cpu",
+                "llama-cpp-metal",
+                "llama-cpp-cuda",
             ],
         )
         self.assertTrue(all(entry["evidence"] == "upstream_claim" for entry in entries))

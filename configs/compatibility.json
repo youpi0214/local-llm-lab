@@ -383,6 +383,91 @@
         "A community Ryzen AI MAX+395 comparison lives at https://github.com/mikkezavala/llm-bench across KV pairs and context depths; it is a lead, not a measured result here.",
         "Upstream claims only; the exact build was not tested here."
       ]
+    },
+    {
+      "id": "llama-cpp-cpu",
+      "engine": "llama.cpp",
+      "profile_backend": "cpu",
+      "source": "https://github.com/ggml-org/llama.cpp/blob/962e7fd9a5a23501c02f6e3f36b02622f70566a3/docs/build.md",
+      "revision": "962e7fd9a5a23501c02f6e3f36b02622f70566a3",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux",
+          "Windows"
+        ],
+        "arch": [
+          "x86_64",
+          "amd64"
+        ],
+        "avx2": true
+      },
+      "formats": [
+        "GGUF"
+      ],
+      "notes": [
+        "Baseline build option. Verify the exact binary, model architecture and quantization locally."
+      ]
+    },
+    {
+      "id": "llama-cpp-metal",
+      "engine": "llama.cpp",
+      "profile_backend": "metal",
+      "source": "https://github.com/ggml-org/llama.cpp/blob/962e7fd9a5a23501c02f6e3f36b02622f70566a3/docs/build.md",
+      "revision": "962e7fd9a5a23501c02f6e3f36b02622f70566a3",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Darwin"
+        ],
+        "arch": [
+          "arm64",
+          "aarch64"
+        ]
+      },
+      "formats": [
+        "GGUF"
+      ],
+      "notes": [
+        "Baseline build option. Verify the exact binary, model architecture and quantization locally."
+      ]
+    },
+    {
+      "id": "llama-cpp-cuda",
+      "engine": "llama.cpp",
+      "profile_backend": "cuda",
+      "source": "https://github.com/ggml-org/llama.cpp/blob/962e7fd9a5a23501c02f6e3f36b02622f70566a3/docs/build.md",
+      "revision": "962e7fd9a5a23501c02f6e3f36b02622f70566a3",
+      "verified": "2026-12-23",
+      "maintenance": "unknown",
+      "evidence": "upstream_claim",
+      "constraints": {
+        "os": [
+          "Linux",
+          "Windows"
+        ],
+        "arch": [
+          "x86_64",
+          "amd64"
+        ],
+        "gpu_vendor": "NVIDIA",
+        "compute_cap": [
+          "8.6",
+          "8.9",
+          "12.0"
+        ],
+        "backend": "cuda"
+      },
+      "formats": [
+        "GGUF"
+      ],
+      "notes": [
+        "Baseline build option. Verify the exact binary, model architecture and quantization locally."
+      ]
     }
   ]
 }

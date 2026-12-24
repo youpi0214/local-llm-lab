@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from . import accelerators
+from . import accelerators, advisor
 from .discovery import DEFAULT_TOOLS, discover
 from .inventory import TOOL_ENGINES, inventory
 from .ranking import PRIORITIES
@@ -67,6 +67,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--baseline",
         metavar="ID",
         help="Gate measured candidates against this matched shortlist id",
+    )
+    parser.add_argument(
+        "--advise",
+        action="store_true",
+        help="Add read-only optimization advice for the result",
     )
     parser.add_argument("--role", choices=ROLES, default="coding")
     parser.add_argument("--priority", choices=PRIORITIES, default="balanced")
@@ -175,6 +180,7 @@ def report(args: argparse.Namespace) -> dict:
             "device_index",
             "evidence",
             "baseline",
+            "advise",
             "command",
             "local_profiles",
             "research",
@@ -198,6 +204,8 @@ def report(args: argparse.Namespace) -> dict:
                     engine_status["basalt/hybrid"] = verdict
 
     result = compare(host, models, goals, observations, engine_status, baseline=args.baseline)
+    if args.advise:
+        result["advice"] = advisor.advise(host, models, goals, result)
     choices = result["shortlist"]
     leaders = [row["id"] for row in choices if row["rank"] == 1]
 

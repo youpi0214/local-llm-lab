@@ -49,6 +49,10 @@ flags, then run again.
   another suite are excluded with a `baseline_suite` conflict and
   candidates below the baseline quality with `baseline_quality`. See
   [comparisons](comparisons.md).
+- `--advise` adds read-only optimization advice: a recommendation with a
+  conservative estimate breakdown, ranked tradeoffs, quantified
+  context/concurrency alternatives that require owner agreement and
+  single-variable experiments. See [optimization advice](advisor.md).
 
 Malformed goals, catalogs, fixtures or evidence abort with a usage error that
 points back to this guide. Nothing partial is printed.
@@ -326,6 +330,8 @@ A catalog is a schema-1 JSON object with a `models` array. Every entry needs the
 - A namespaced `id`, an `engine`, the `model` name and the `quantization`.
 - A `source` link and a `license` string.
 - Positive integers `base_mib`, `kv_kib` (except hybrid) and `concurrency`.
+- An optional `moe` boolean marking a reviewed mixture-of-experts profile.
+  It only selects relevant experiment advice and is never inferred.
 - A non-empty list of unique `backends`. Presets include `cpu`, `cuda`,
   `vulkan`, `metal` and `hybrid`. For a new backend, specify `memory_pool`
   as `system` or `dedicated` on the profile and include `os` and `arch` in
@@ -449,4 +455,16 @@ Maintainers run the offline checks after edits:
 
 ```sh
 python3 -m unittest discover -s tests -v
+```
+
+### Keep baseline profiles in the comparison
+
+The [llama.cpp build guide](https://github.com/ggml-org/llama.cpp/blob/962e7fd9a5a23501c02f6e3f36b02622f70566a3/docs/build.md)
+describes CPU, CUDA and Metal builds. The bundled catalog includes these
+as baselines alongside specialized candidates. An entry can set
+`profile_backend` to limit a host-level match to one profile backend.
+For example, a CPU match cannot establish that a CUDA model will fit.
+
+```sh
+python3 -B -m lab.choose --simulate examples/hardware/cpu-only.json --compatibility configs/compatibility.json --advise
 ```
