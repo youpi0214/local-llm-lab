@@ -592,10 +592,13 @@ class CheckpointStore:
         if os.name != "nt" and info.st_mode & 0o077:
             raise WorkflowError("Database file must stay private to its owner (0600)")
 
-    def _connect(self) -> sqlite3.Connection:
+    def _connect(self, *, read_only: bool = False) -> sqlite3.Connection:
         """Open the store without creating it and keep writes durable."""
 
-        db = sqlite3.connect(self.database, timeout=LOCK_TIMEOUT_SECONDS, isolation_level=None)
+        target = self.database.absolute().as_uri() + "?mode=ro" if read_only else self.database
+        db = sqlite3.connect(
+            target, uri=read_only, timeout=LOCK_TIMEOUT_SECONDS, isolation_level=None
+        )
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA synchronous=FULL")
 
@@ -656,7 +659,7 @@ class CheckpointStore:
         self._check_location(create=False)
         self._check_database_file()
 
-        with closing(self._connect()) as db, db:
+        with closing(self._connect(read_only=True)) as db, db:
             db.execute("BEGIN")
             meta = _read_meta(db, migrate=False)
             row = db.execute(
