@@ -33,6 +33,8 @@ permission.
 
 After context compaction, a lost context, an agent change or an interruption, reread this guide and the private workflow status before acting on the machine. Run `python3 -B -m lab.workflow status` when a store exists, reconcile the recorded facts with the current machine, and report the original intent, the current requirements and the next unfinished step. Never auto-resume paused, cancelled or replaced work and never inherit permission from an earlier session. Answer side questions and return to the next unfinished step. If requirements change, identify affected checks and update the plan. Honor a new goal or a request to stop using the toolkit.
 
+For owner-facing triage of one symptom — unreachable endpoint, failed login, wrong model, OOM, slow replies, lost remote access, rollback doubt or an interrupted setup — the read-only `python3 -B -m lab.aftercare` report maps it to safe checks, recovery steps and re-verification. See [the aftercare guide](docs/aftercare.md).
+
 Write code that a human can comfortably understand, an AI agent can reliably maintain, and a newcomer can confidently learn from.
 
 Separate logical steps inside functions with a blank line. Keep related statements together. Simplify obscure logic first and reserve comments for decisions the code cannot explain.

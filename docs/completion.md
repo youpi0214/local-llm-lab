@@ -2,6 +2,8 @@
 
 An installation is finished when the owner can use it, not when the last command ran. Keep guiding the owner until real inference works, the interface is verified with a real reply and secure away access is verified from an authorized device off the home network — unless the owner explicitly declines an optional step. Silence, a pending step or a blocked step always stays unfinished.
 
+When a symptom appears after setup — an unreachable endpoint, a failed login, a wrong model, OOM, slow replies, lost remote access, rollback doubt or an interrupted setup — the read-only [aftercare](aftercare.md) report turns it into safe recovery and re-verification steps.
+
 Start the conversation with `python3 -B -m lab.start` and ask one question at a time. Skip questions the owner already answered. The planning commands stay read-only and advice-only; nothing here forces an action on the machine.
 
 ## What counts as finished
